@@ -285,7 +285,8 @@ class ApiClient {
       params: language ? { language } : undefined,
     });
     const blob = response.data as Blob;
-    const ct = (response.headers['content-type'] || '').toLowerCase();
+    const rawContentType = response.headers['content-type'];
+    const ct = typeof rawContentType === 'string' ? rawContentType.toLowerCase() : '';
 
     if (ct.includes('application/json') || blob.type === 'application/json') {
       const text = await blob.text();
