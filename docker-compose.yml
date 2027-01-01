@@ -11,6 +11,19 @@ services:
         required: false
     environment:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3001}
+      DATABASE_URL: postgresql+psycopg://app_user:app_password@postgres:5432/audiomesh
+      REDIS_URL: redis://redis:6379/0
+      S3_BUCKET: ${S3_BUCKET:-audiomesh}
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minio}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minio-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
     networks:
       - audiomesh-network
     restart: unless-stopped
@@ -47,6 +60,50 @@ services:
       - audiomesh-network
     restart: unless-stopped
 
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: audiomesh
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: app_password
+    ports:
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_user -d audiomesh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - audiomesh-network
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:${REDIS_HOST_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - audiomesh-network
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minio-secret}
+    ports:
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:9000:9000"
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - audiomesh-network
+
   web-ui:
     container_name: audiomesh-web-ui
     build:
@@ -59,6 +116,10 @@ services:
     networks:
       - audiomesh-network
     restart: unless-stopped
+
+volumes:
+  postgres_data:
+  minio_data:
 
 networks:
   audiomesh-network:

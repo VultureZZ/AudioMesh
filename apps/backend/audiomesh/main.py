@@ -16,7 +16,7 @@ from .idle_memory import idle_memory_watchdog
 from .middleware.auth import APIKeyAuthMiddleware
 from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
-from .routes import music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
+from .routes import jobs, music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
 from .routers import audio_tools
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
@@ -96,6 +96,8 @@ app.include_router(music.router)
 app.include_router(settings.router)
 app.include_router(audio_tools.router)
 app.include_router(production_ui.router)
+app.include_router(jobs.router)
+app.include_router(jobs.storage_router)
 
 
 @app.get("/health")

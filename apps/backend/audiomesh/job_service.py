@@ -1,0 +1,119 @@
+"""Create, persist, and execute async jobs."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any, Optional
+
+from .db import JobRecord, SessionLocal, init_db, utcnow
+from .object_store import object_store
+from .queue import QUEUE, retry_or_dead_letter
+
+JOB_TYPES = {"tts", "music", "asr", "podcast-mix"}
+
+
+def create_job(
+    job_type: str,
+    payload: dict[str, Any],
+    idempotency_key: Optional[str] = None,
+) -> JobRecord:
+    if job_type not in JOB_TYPES:
+        raise ValueError(f"Unsupported job type: {job_type}")
+    init_db()
+    with SessionLocal() as session:
+        if idempotency_key:
+            existing = (
+                session.query(JobRecord)
+                .filter(JobRecord.idempotency_key == idempotency_key)
+                .one_or_none()
+            )
+            if existing:
+                session.expunge(existing)
+                return existing
+        job = JobRecord(
+            id=str(uuid.uuid4()),
+            job_type=job_type,
+            status="queued",
+            idempotency_key=idempotency_key,
+            payload=payload,
+            progress=0,
+            stage="queued",
+        )
+        session.add(job)
+        session.commit()
+        session.refresh(job)
+        QUEUE.enqueue(job_type, job.id, payload)
+        session.expunge(job)
+        return job
+
+
+def get_job(job_id: str) -> Optional[JobRecord]:
+    init_db()
+    with SessionLocal() as session:
+        job = session.get(JobRecord, job_id)
+        if job is None:
+            return None
+        session.expunge(job)
+        return job
+
+
+def update_job(job_id: str, **fields: Any) -> None:
+    init_db()
+    with SessionLocal() as session:
+        job = session.get(JobRecord, job_id)
+        if job is None:
+            return
+        for key, value in fields.items():
+            setattr(job, key, value)
+        job.updated_at = utcnow()
+        session.commit()
+
+
+def process_next(job_type: str) -> Optional[str]:
+    """Claim and run one job. Inference is mocked unless AUDIOMESH_MOCK_INFERENCE=0."""
+    job_id = QUEUE.dequeue(job_type)
+    if not job_id:
+        return None
+    job = get_job(job_id)
+    if job is None:
+        return None
+    attempts = job.attempts + 1
+    update_job(job_id, status="running", stage="running", attempts=attempts, progress=10)
+    try:
+        result = _run_job(job_type, job.payload or {})
+        update_job(
+            job_id,
+            status="succeeded",
+            stage="complete",
+            progress=100,
+            result=result,
+            error=None,
+        )
+    except Exception as exc:
+        next_status = retry_or_dead_letter(job_type, job_id, job.payload or {}, attempts)
+        update_job(job_id, status=next_status, error=str(exc), stage="retry" if next_status == "queued" else "failed")
+    return job_id
+
+
+def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
+    import os
+
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "1") != "0":
+        key = f"jobs/{job_type}/{uuid.uuid4()}.txt"
+        object_store.put_bytes(key, b"mock-output", "text/plain")
+        return {"object_key": key, "download_url": object_store.presign_get(key), "mocked": True}
+
+    if job_type == "tts":
+        from .services.voice_generator import voice_generator
+
+        output_path = voice_generator.generate_speech(
+            transcript=payload["transcript"],
+            speakers=payload["speakers"],
+            language=payload.get("language", "en"),
+        )
+        data = output_path.read_bytes()
+        key = f"tts/{output_path.name}"
+        object_store.put_bytes(key, data, "audio/wav")
+        return {"object_key": key, "download_url": object_store.presign_get(key)}
+
+    raise RuntimeError(f"Live execution for {job_type} requires a GPU worker")
