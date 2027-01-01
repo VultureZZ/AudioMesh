@@ -43,10 +43,13 @@ async def _job_worker_loop() -> None:
         return
     from .job_service import JOB_TYPES, process_next
 
+    from .job_service import requeue_abandoned_claims
+
     while True:
         ran = False
+        await asyncio.to_thread(requeue_abandoned_claims)
         for job_type in JOB_TYPES:
-            if process_next(job_type):
+            if await asyncio.to_thread(process_next, job_type):
                 ran = True
         if not ran:
             await asyncio.sleep(0.2)

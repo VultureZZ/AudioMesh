@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from typing import Any, Optional
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from ..job_service import JOB_TYPES, create_job, get_job
+from ..job_service import JOB_TYPES, _live_worker_available, cancel_job as cancel_queued_job, create_job, get_job
 from .. import object_store as object_store_module
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
@@ -50,6 +51,11 @@ async def submit_job(
 ) -> JobResponse:
     if job_type not in JOB_TYPES:
         raise HTTPException(status_code=400, detail=f"Unsupported job type: {job_type}")
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") != "1" and not _live_worker_available(job_type):
+        raise HTTPException(
+            status_code=503,
+            detail=f"No capable worker is available for live {job_type} jobs",
+        )
     job = create_job(job_type, body.payload, idempotency_key=idempotency_key)
     return _to_response(job)
 
@@ -80,16 +86,10 @@ async def job_events(job_id: str) -> StreamingResponse:
 
 @router.post("/{job_id}/cancel", response_model=JobResponse)
 async def cancel_job(job_id: str) -> JobResponse:
-    from ..job_service import update_job
-
-    job = get_job(job_id)
+    job = cancel_queued_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    if job.status in {"succeeded", "failed", "cancelled"}:
-        return _to_response(job)
-    update_job(job_id, status="cancelled", stage="cancelled")
-    cancelled = get_job(job_id)
-    return _to_response(cancelled)
+    return _to_response(job)
 
 
 storage_router = APIRouter(prefix="/api/v1/storage", tags=["storage"])

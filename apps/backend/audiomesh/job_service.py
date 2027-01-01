@@ -76,11 +76,19 @@ def process_next(job_type: str) -> Optional[str]:
         return None
     job = get_job(job_id)
     if job is None:
+        current_queue().ack(job_type, job_id)
         return None
+    if job.status == "cancelled":
+        current_queue().ack(job_type, job_id)
+        return job_id
     attempts = job.attempts + 1
     update_job(job_id, status="running", stage="running", attempts=attempts, progress=10)
     try:
         result = _run_job(job_type, job.payload or {})
+        latest = get_job(job_id)
+        if latest is not None and latest.status == "cancelled":
+            current_queue().ack(job_type, job_id)
+            return job_id
         update_job(
             job_id,
             status="succeeded",
@@ -96,6 +104,37 @@ def process_next(job_type: str) -> Optional[str]:
     return job_id
 
 
+def _live_worker_available(job_type: str) -> bool:
+    if job_type == "tts":
+        try:
+            import qwen_tts  # noqa: F401
+            import torch  # noqa: F401
+        except Exception:
+            return False
+        return True
+    if job_type == "podcast-mix":
+        return True
+    return False
+
+
+def cancel_job(job_id: str) -> Optional[JobRecord]:
+    job = get_job(job_id)
+    if job is None:
+        return None
+    if job.status in {"succeeded", "failed", "cancelled"}:
+        return job
+    update_job(job_id, status="cancelled", stage="cancelled")
+    current_queue().remove(job.job_type, job_id)
+    return get_job(job_id)
+
+
+def requeue_abandoned_claims(max_age_seconds: float = 60) -> int:
+    recovered = 0
+    for job_type in JOB_TYPES:
+        recovered += len(current_queue().requeue_stale(job_type, max_age_seconds))
+    return recovered
+
+
 def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     import os
 
@@ -103,6 +142,9 @@ def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         key = f"jobs/{job_type}/{uuid.uuid4()}.txt"
         object_store.put_bytes(key, b"mock-output", "text/plain")
         return {"object_key": key, "download_url": object_store.presign_get(key), "mocked": True}
+
+    if not _live_worker_available(job_type):
+        raise RuntimeError(f"No capable worker is available for live {job_type} jobs")
 
     if job_type == "tts":
         from .services.voice_generator import voice_generator

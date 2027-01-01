@@ -72,6 +72,64 @@ def test_local_download_route_serves_stored_object(client: TestClient) -> None:
     assert response.content == b"abc"
 
 
+def test_cancelled_job_is_not_marked_succeeded(client: TestClient) -> None:
+    from audiomesh.job_service import cancel_job, process_next
+
+    created = client.post("/v1/jobs/tts", json={"payload": {"transcript": "Hi", "speakers": ["Alice"]}})
+    job_id = created.json()["job_id"]
+    cancelled = client.post(f"/v1/jobs/{job_id}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert process_next("tts") is None
+    status = client.get(f"/v1/jobs/{job_id}")
+    assert status.json()["status"] == "cancelled"
+    assert cancel_job(job_id).status == "cancelled"
+
+
+def test_idempotency_is_unique_per_tenant(client: TestClient) -> None:
+    from audiomesh.db import JobRecord
+
+    headers = {"Idempotency-Key": "same-key"}
+    first = client.post("/v1/jobs/tts", json={"payload": {"transcript": "one"}}, headers=headers)
+    second = client.post("/v1/jobs/tts", json={"payload": {"transcript": "two"}}, headers=headers)
+    assert first.json()["job_id"] == second.json()["job_id"]
+    unique_columns = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in JobRecord.__table__.constraints
+        if constraint.__class__.__name__ == "UniqueConstraint"
+    }
+    unique_indexes = {
+        tuple(column.name for column in index.columns)
+        for index in JobRecord.__table__.indexes
+        if index.unique
+    }
+    assert ("idempotency_key",) in unique_columns or ("idempotency_key",) in unique_indexes or JobRecord.__table__.c.idempotency_key.unique
+
+
+def test_health_stays_responsive_while_inline_worker_polls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'health.db'}")
+    monkeypatch.setenv("AUDIOMESH_INLINE_WORKER", "1")
+    monkeypatch.setenv("AUDIOMESH_MOCK_INFERENCE", "1")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+
+    from audiomesh import job_service
+    from audiomesh.main import app
+
+    def slow_process(job_type: str):
+        time.sleep(1.5)
+        return None
+
+    monkeypatch.setattr(job_service, "process_next", slow_process)
+    with TestClient(app) as live:
+        started = time.monotonic()
+        response = live.get("/health")
+        elapsed = time.monotonic() - started
+    assert response.status_code == 200
+    assert elapsed < 1.0
+
+
 def test_local_store_rejects_parent_segments(tmp_path: Path) -> None:
     from audiomesh.object_store import LocalObjectStore
 

@@ -35,7 +35,10 @@ class PodcastStorage:
     def _use_sql(self) -> bool:
         import os
 
-        return os.getenv("AUDIOMESH_METADATA_BACKEND", "json").strip().lower() == "sql"
+        explicit = os.getenv("AUDIOMESH_METADATA_BACKEND", "").strip().lower()
+        if explicit:
+            return explicit == "sql"
+        return bool(os.getenv("DATABASE_URL", "").strip())
 
     def _load(self) -> Dict:
         if self._use_sql():
