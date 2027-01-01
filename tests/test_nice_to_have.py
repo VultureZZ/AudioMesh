@@ -48,6 +48,41 @@ def test_webhook_signature_covers_timestamped_body() -> None:
     assert not verify_signature(body + b" ", "secret", timestamp, signature)
 
 
+def test_webhook_delivery_pins_the_validated_address(monkeypatch) -> None:
+    from audiomesh import webhooks
+
+    calls = {"count": 0}
+
+    def fake_getaddrinfo(host, port, type=0):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return [(None, None, None, None, ("203.0.113.10", port))]
+        return [(None, None, None, None, ("127.0.0.1", port))]
+
+    posted = {}
+
+    def fake_post(url, **kwargs):
+        posted["url"] = url
+        posted["host"] = kwargs["headers"]["Host"]
+
+        class Response:
+            def raise_for_status(self) -> None:
+                return None
+
+        return Response()
+
+    monkeypatch.setenv("WEBHOOK_SECRET", "secret")
+    monkeypatch.setattr(webhooks.socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(webhooks.httpx, "post", fake_post)
+    try:
+        webhooks.deliver_webhook("https://hooks.example.test/audiomesh", {"job_id": "1"})
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised
+    assert "url" not in posted
+
+
 def test_webhook_rejects_metadata_and_private_urls() -> None:
     with pytest.raises(ValueError):
         validate_webhook_url("http://169.254.169.254/latest/meta-data/")

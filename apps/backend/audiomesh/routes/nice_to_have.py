@@ -75,7 +75,7 @@ async def stream_tts(body: KokoroRequest) -> StreamingResponse:
 
 @router.get("/kokoro/download/{voice}")
 async def download_kokoro(voice: str) -> FileResponse:
-    path = Path(config.OUTPUT_DIR) / f"kokoro-{voice}.wav"
-    if not path.exists():
+    matches = sorted(Path(config.OUTPUT_DIR).glob(f"kokoro-{voice}-*.wav"), key=lambda item: item.stat().st_mtime)
+    if not matches:
         raise HTTPException(status_code=404, detail="Kokoro clip not found")
-    return FileResponse(path, media_type="audio/wav")
+    return FileResponse(matches[-1], media_type="audio/wav")
