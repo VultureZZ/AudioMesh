@@ -8,6 +8,7 @@ from typing import Any, Optional
 from .db import JobRecord, utcnow
 from .object_store import object_store
 from .queue import current_queue, retry_or_dead_letter
+from .webhooks import deliver_webhook
 
 JOB_TYPES = {"tts", "music", "asr", "podcast-mix"}
 
@@ -110,6 +111,15 @@ def process_next(job_type: str) -> Optional[str]:
             error=None,
         )
         current_queue().ack(job_type, job_id)
+        webhook_url = (job.payload or {}).get("webhook_url")
+        if webhook_url:
+            try:
+                deliver_webhook(
+                    str(webhook_url),
+                    {"job_id": job_id, "status": "succeeded", "result": result},
+                )
+            except Exception:
+                update_job(job_id, stage="webhook_failed")
     except Exception as exc:
         next_status = retry_or_dead_letter(job_type, job_id, job.payload or {}, attempts)
         update_job(job_id, status=next_status, error=str(exc), stage="retry" if next_status == "queued" else "failed")

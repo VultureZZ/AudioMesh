@@ -18,7 +18,7 @@ from .middleware.auth import APIKeyAuthMiddleware
 from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
 from .observability import RequestContextMiddleware, configure_logging, metrics_payload
-from .routes import auth, jobs, music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
+from .routes import auth, jobs, music, nice_to_have, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
 from .routers import audio_tools
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
@@ -108,6 +108,7 @@ app.add_middleware(
 )
 
 app.include_router(speech.router)
+app.include_router(nice_to_have.router)
 app.include_router(voices.router)
 app.include_router(voice_profiles.router)
 app.include_router(transcripts.router)
