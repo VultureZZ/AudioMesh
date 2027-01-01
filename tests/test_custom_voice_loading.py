@@ -11,7 +11,6 @@ import pytest
 from vibevoice.models.voice_storage import VoiceStorage
 from vibevoice.services.tts.qwen3_backend import resolve_speaker_to_qwen3_ref
 from vibevoice.services.voice_manager import VoiceManager
-from vibevoice.services.voice_migration import migrate_custom_voices
 
 
 def _write_silent_wav(path: Path, duration_ms: int = 200) -> None:
@@ -88,19 +87,50 @@ def _write_layout(root: Path, *, include_transcript: bool = True) -> Path:
     return root
 
 
+def _isolated_manager(root: Path) -> tuple[VoiceStorage, VoiceManager]:
+    storage = VoiceStorage(root / "voice_metadata.json")
+    manager = VoiceManager(custom_voices_dir=root, storage=storage)
+    return storage, manager
+
+
+def _write_decoy_repo_voices(root: Path) -> Path:
+    """Populate a checkout-like custom_voices folder that tests must ignore."""
+    root.mkdir(parents=True, exist_ok=True)
+    voice_dir = root / "marcus_parks"
+    voice_dir.mkdir()
+    _write_silent_wav(voice_dir / "combined.wav")
+    (root / "voice_metadata.json").write_text(
+        json.dumps(
+            {
+                "voices": {
+                    "marcus_parks": {
+                        "name": "Marcus Parks",
+                        "type": "custom",
+                        "audio_files": ["file_1.wav"],
+                    },
+                    "decoy_only_voice": {
+                        "name": "Decoy Only",
+                        "type": "custom",
+                        "audio_files": ["file_1.wav"],
+                    },
+                },
+                "profiles": {},
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    decoy_only = root / "decoy_only_voice"
+    decoy_only.mkdir()
+    _write_silent_wav(decoy_only / "combined.wav")
+    return root
+
+
 @pytest.fixture
 def voices_env(tmp_path: Path):
     root = _write_layout(tmp_path / "custom_voices")
-    storage = VoiceStorage(root / "voice_metadata.json")
-    manager = VoiceManager()
-    manager.custom_voices_dir = root
-    with (
-        patch("vibevoice.services.voice_manager.voice_storage", storage),
-        patch("vibevoice.models.voice_storage.voice_storage", storage),
-        patch("vibevoice.services.voice_manager.config") as mock_config,
-    ):
-        mock_config.CUSTOM_VOICES_DIR = root
-        yield root, storage, manager
+    storage, manager = _isolated_manager(root)
+    yield root, storage, manager
 
 
 def test_loads_existing_custom_voice_layout(voices_env):
@@ -153,11 +183,8 @@ def test_bad_metadata_does_not_crash_listing(tmp_path: Path):
     root = tmp_path / "custom_voices"
     root.mkdir()
     (root / "voice_metadata.json").write_text("{not-json", encoding="utf-8")
-    storage = VoiceStorage(root / "voice_metadata.json")
-    manager = VoiceManager()
-    manager.custom_voices_dir = root
-    with patch("vibevoice.services.voice_manager.voice_storage", storage):
-        voices = manager.list_all_voices()
+    _storage, manager = _isolated_manager(root)
+    voices = manager.list_all_voices()
     names = {voice["name"] for voice in voices}
     assert "Alice" in names
     assert manager.get_voice("marcus_parks") is None
@@ -167,6 +194,32 @@ def test_unknown_voice_id_fails(voices_env):
     _root, _storage, manager = voices_env
     with pytest.raises(ValueError, match="Voice not found"):
         resolve_speaker_to_qwen3_ref("does_not_exist", manager)
+
+
+def test_isolated_manager_ignores_populated_decoy_folder(tmp_path: Path, monkeypatch):
+    decoy = _write_decoy_repo_voices(tmp_path / "repo_custom_voices")
+    isolated = tmp_path / "isolated_custom_voices"
+    isolated.mkdir()
+    (isolated / "voice_metadata.json").write_text("{not-json", encoding="utf-8")
+
+    from vibevoice.config import config
+    from vibevoice.models import voice_storage as voice_storage_module
+
+    monkeypatch.setattr(config, "CUSTOM_VOICES_DIR", decoy)
+    decoy_storage = VoiceStorage(decoy / "voice_metadata.json")
+    monkeypatch.setattr(voice_storage_module, "voice_storage", decoy_storage)
+
+    _storage, manager = _isolated_manager(isolated)
+    listed_ids = {voice["id"] for voice in manager.list_all_voices()}
+    assert "Alice" in listed_ids
+    assert "marcus_parks" not in listed_ids
+    assert "decoy_only_voice" not in listed_ids
+    assert manager.get_voice("marcus_parks") is None
+    assert manager.get_voice("decoy_only_voice") is None
+
+    # The decoy folder itself still has the voices; isolation is on the manager.
+    decoy_manager = VoiceManager(custom_voices_dir=decoy, storage=decoy_storage)
+    assert decoy_manager.get_voice("marcus_parks") is not None
 
 
 def test_legacy_backend_name_falls_back_to_qwen3():

@@ -47,6 +47,45 @@ def _get_qwen3_language(lang: str) -> str:
     return QWEN3_LANGUAGE_MAP.get(normalized, "English")
 
 
+def _local_snapshot_for_repo(repo_id: str) -> Optional[str]:
+    """Return a cached Hugging Face snapshot path, or None if it is unavailable."""
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError:
+        return None
+    try:
+        snapshot = snapshot_download(repo_id=repo_id, local_files_only=True)
+    except Exception:
+        logger.debug("No local Qwen3-TTS snapshot for %s", repo_id, exc_info=True)
+        return None
+    if snapshot and Path(snapshot).is_dir():
+        return str(snapshot)
+    return None
+
+
+def resolve_qwen_pretrained_path(model_id_or_path: str) -> str:
+    """
+    Prefer a local snapshot directory when the Hub repo is already cached.
+
+    qwen-tts looks up speech-tokenizer metadata through the Hub when given a
+    repo id. With ``HF_HUB_OFFLINE=1`` that lookup can fail even if the weights
+    are already on disk. Passing the snapshot path skips the Hub metadata call.
+    If no local snapshot exists, return the original id so the first online
+    load can still download.
+    """
+    raw = (model_id_or_path or "").strip()
+    if not raw:
+        return raw
+    candidate = Path(raw).expanduser()
+    if candidate.is_dir():
+        return str(candidate.resolve())
+    snapshot = _local_snapshot_for_repo(raw)
+    if snapshot:
+        logger.info("Resolved Qwen3-TTS model %s to local snapshot %s", raw, snapshot)
+        return snapshot
+    return raw
+
+
 # Expand short emotion keywords into more descriptive instructions for better model response.
 # Qwen3-TTS responds better to explicit phrasing like "Speak in an X tone" than single words.
 _EMOTION_EXPANSIONS = {
@@ -257,9 +296,10 @@ class Qwen3Backend(TTSBackend):
             if self._custom_voice_model_instance is None:
                 from qwen_tts import Qwen3TTSModel
 
-                logger.info("Loading Qwen3-TTS CustomVoice model: %s", self._custom_voice_model)
+                model_ref = resolve_qwen_pretrained_path(self._custom_voice_model)
+                logger.info("Loading Qwen3-TTS CustomVoice model: %s", model_ref)
                 self._custom_voice_model_instance = Qwen3TTSModel.from_pretrained(
-                    self._custom_voice_model,
+                    model_ref,
                     **self._model_kwargs(),
                 )
             return self._custom_voice_model_instance
@@ -269,9 +309,10 @@ class Qwen3Backend(TTSBackend):
             if self._base_model_instance is None:
                 from qwen_tts import Qwen3TTSModel
 
-                logger.info("Loading Qwen3-TTS Base model: %s", self._base_model)
+                model_ref = resolve_qwen_pretrained_path(self._base_model)
+                logger.info("Loading Qwen3-TTS Base model: %s", model_ref)
                 self._base_model_instance = Qwen3TTSModel.from_pretrained(
-                    self._base_model,
+                    model_ref,
                     **self._model_kwargs(),
                 )
             return self._base_model_instance
@@ -281,9 +322,10 @@ class Qwen3Backend(TTSBackend):
             if self._voice_design_model_instance is None:
                 from qwen_tts import Qwen3TTSModel
 
-                logger.info("Loading Qwen3-TTS VoiceDesign model: %s", self._voice_design_model)
+                model_ref = resolve_qwen_pretrained_path(self._voice_design_model)
+                logger.info("Loading Qwen3-TTS VoiceDesign model: %s", model_ref)
                 self._voice_design_model_instance = Qwen3TTSModel.from_pretrained(
-                    self._voice_design_model,
+                    model_ref,
                     **self._model_kwargs(),
                 )
             return self._voice_design_model_instance

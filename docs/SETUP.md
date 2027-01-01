@@ -106,6 +106,18 @@ Notes:
 
 If an older `.env` still sets `TTS_BACKEND` to a removed backend name, the server logs a warning and uses Qwen3-TTS.
 
+### Offline Hugging Face cache
+
+Qwen3-TTS loads speech-tokenizer metadata through the Hub when given a default repo id such as `Qwen/Qwen3-TTS-12Hz-1.7B-Base`. With `HF_HUB_OFFLINE=1`, that lookup can fail even when the weights are already cached. Online loads work, and so does pointing the model env vars at the local snapshot path.
+
+AudioMesh resolves a cached Hub id to the local snapshot automatically. After the first successful download, offline generation should work without changing `.env`. If you still see a tokenizer metadata error, set:
+
+```bash
+QWEN_TTS_CUSTOM_VOICE_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-CustomVoice/snapshots/<revision>
+QWEN_TTS_BASE_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/<revision>
+QWEN_TTS_VOICE_DESIGN_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-VoiceDesign/snapshots/<revision>
+```
+
 Optional FlashAttention 2 for lower GPU memory:
 ```bash
 pip install flash-attn --no-build-isolation

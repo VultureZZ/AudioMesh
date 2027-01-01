@@ -82,6 +82,8 @@ pip install -r requirements.txt
 
 This installs `qwen-tts` and `soundfile`. Model weights download on first use.
 
+Offline hosts (`HF_HUB_OFFLINE=1`) should already have the Qwen3-TTS snapshots in the Hugging Face cache. The server resolves a cached Hub id to that local snapshot automatically. If a load still fails, set `QWEN_TTS_BASE_MODEL`, `QWEN_TTS_CUSTOM_VOICE_MODEL`, and `QWEN_TTS_VOICE_DESIGN_MODEL` to the snapshot directories.
+
 ### 4. Provision ACE-Step (Music only)
 
 If you use the Music feature, clone ACE-Step and install its dependencies:

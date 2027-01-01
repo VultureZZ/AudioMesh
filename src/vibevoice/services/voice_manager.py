@@ -142,9 +142,19 @@ def _normalize_gender(value: Optional[str]) -> Optional[str]:
 class VoiceManager:
     """Service for managing voices."""
 
-    def __init__(self):
-        """Initialize voice manager."""
-        self.custom_voices_dir = config.CUSTOM_VOICES_DIR
+    def __init__(
+        self,
+        custom_voices_dir: Optional[Path] = None,
+        storage=None,
+    ):
+        """Initialize voice manager.
+
+        Args:
+            custom_voices_dir: Optional override for tests or alternate installs.
+            storage: Optional VoiceStorage instance bound to that directory.
+        """
+        self.custom_voices_dir = Path(custom_voices_dir) if custom_voices_dir else config.CUSTOM_VOICES_DIR
+        self.storage = storage if storage is not None else voice_storage
         self.audio_validator = AudioValidator()
 
     def is_default_voice(self, voice_name: str) -> bool:
@@ -217,11 +227,11 @@ class VoiceManager:
         voice_id = self.get_voice_id_from_name(name)
 
         # Check if voice ID already exists
-        if voice_storage.voice_exists(voice_id):
+        if self.storage.voice_exists(voice_id):
             raise ValueError(f"Voice with name '{name}' already exists")
 
         # Check if name already exists (case-insensitive)
-        if voice_storage.name_exists(name):
+        if self.storage.name_exists(name):
             raise ValueError(f"Voice with name '{name}' already exists")
 
         # Create voice directory structure
@@ -346,7 +356,7 @@ class VoiceManager:
 
             # Save metadata
             speaker_embedding = compute_file_embedding(combined_path)
-            voice_storage.add_voice(
+            self.storage.add_voice(
                 voice_id=voice_id,
                 name=name,
                 description=description,
@@ -399,26 +409,26 @@ class VoiceManager:
                     if reference_transcript:
                         profile["transcript"] = reference_transcript
                     # Store profile in voice metadata
-                    voice_storage.update_voice_profile(voice_id, profile)
+                    self.storage.update_voice_profile(voice_id, profile)
                     logger.info(f"Successfully created and saved profile for voice: {name}")
                 else:
                     logger.warning(f"Profile creation returned empty profile for voice: {name}")
                     # Still save transcript if we have it and profiling produced nothing
                     if reference_transcript:
-                        voice_storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
+                        self.storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
             except RuntimeError as e:
                 # RuntimeError means Ollama is not available or model missing - log as warning
                 logger.warning(f"Could not profile voice {name}: {e}")
                 if reference_transcript:
-                    voice_storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
+                    self.storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
             except Exception as e:
                 # Log error but don't fail voice creation
                 logger.error(f"Failed to automatically profile voice {name}: {e}", exc_info=True)
                 if reference_transcript:
-                    voice_storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
+                    self.storage.update_voice_profile(voice_id, {"transcript": reference_transcript})
 
             # Return voice metadata with validation feedback
-            voice_data = voice_storage.get_voice(voice_id)
+            voice_data = self.storage.get_voice(voice_id)
             if voice_data:
                 # Ensure display fields exist for the frontend.
                 voice_data.setdefault("display_name", voice_data.get("name"))
@@ -468,9 +478,9 @@ class VoiceManager:
             raise ValueError(f"Voice name '{name}' is reserved for default voices")
 
         voice_id = self.get_voice_id_from_name(name)
-        if voice_storage.voice_exists(voice_id):
+        if self.storage.voice_exists(voice_id):
             raise ValueError(f"Voice with name '{name}' already exists")
-        if voice_storage.name_exists(name):
+        if self.storage.name_exists(name):
             raise ValueError(f"Voice with name '{name}' already exists")
 
         normalized_language_code = None
@@ -493,7 +503,7 @@ class VoiceManager:
                 shutil.copy2(image_path, dest)
                 image_filename = "image" + ext
 
-        voice_storage.add_voice(
+        self.storage.add_voice(
             voice_id=voice_id,
             name=name,
             description=description or "",
@@ -504,7 +514,7 @@ class VoiceManager:
             image_filename=image_filename,
             voice_type="voice_design",
         )
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if voice_data:
             voice_data.setdefault("display_name", voice_data.get("name"))
             lc = voice_data.get("language_code")
@@ -528,7 +538,7 @@ class VoiceManager:
             ValueError: If trying to delete a default voice
         """
         # Get voice metadata
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if not voice_data:
             return False
 
@@ -542,7 +552,7 @@ class VoiceManager:
             shutil.rmtree(voice_dir)
 
         # Delete from storage
-        return voice_storage.delete_voice(voice_id)
+        return self.storage.delete_voice(voice_id)
 
     def list_all_voices(self) -> List[dict]:
         """
@@ -554,7 +564,7 @@ class VoiceManager:
         voices = []
         seen_voices = set()
 
-        custom_voice_ids = {v["id"] for v in voice_storage.list_voices()}
+        custom_voice_ids = {v["id"] for v in self.storage.list_voices()}
 
         # Always expose built-in default voice names (Alice, Frank, Mary, Carter, Maya).
         # They are used by Qwen3-TTS CustomVoice; no on-disk files required.
@@ -564,7 +574,7 @@ class VoiceManager:
                 seen_voices.add(short_name)
 
         # Add custom voices
-        custom_voices = voice_storage.list_voices()
+        custom_voices = self.storage.list_voices()
         for voice_data in custom_voices:
             # Parse created_at if it's a string
             if isinstance(voice_data.get("created_at"), str):
@@ -619,11 +629,11 @@ class VoiceManager:
         """Find a custom voice by id or display name (case-insensitive)."""
         if not identifier:
             return None
-        voice_data = voice_storage.get_voice(identifier)
+        voice_data = self.storage.get_voice(identifier)
         if voice_data:
             return voice_data
         lowered = identifier.strip().lower()
-        for candidate in voice_storage.list_voices():
+        for candidate in self.storage.list_voices():
             candidate_id = str(candidate.get("id") or "")
             candidate_name = str(candidate.get("name") or "")
             if lowered in {candidate_id.lower(), candidate_name.lower()}:
@@ -669,12 +679,12 @@ class VoiceManager:
         Raises:
             ValueError: If voice is not found
         """
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if not voice_data:
             raise ValueError(f"Voice '{voice_id}' not found")
 
         # Get existing profile
-        existing_profile = voice_storage.get_voice_profile(voice_id)
+        existing_profile = self.storage.get_voice_profile(voice_id)
 
         # Enhance profile with keywords
         try:
@@ -688,7 +698,7 @@ class VoiceManager:
                 ollama_model=ollama_model,
             )
             if enhanced_profile:
-                voice_storage.update_voice_profile(voice_id, enhanced_profile)
+                self.storage.update_voice_profile(voice_id, enhanced_profile)
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
@@ -696,7 +706,7 @@ class VoiceManager:
             raise ValueError(f"Failed to enhance profile: {e}") from e
 
         # Return updated voice data
-        return voice_storage.get_voice(voice_id)
+        return self.storage.get_voice(voice_id)
 
     def update_voice(
         self,
@@ -720,7 +730,7 @@ class VoiceManager:
         Raises:
             ValueError: If voice is not found or is a default voice
         """
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if not voice_data:
             raise ValueError(f"Voice '{voice_id}' not found")
 
@@ -734,7 +744,7 @@ class VoiceManager:
                 raise ValueError("Voice name cannot be empty")
             if self.is_default_voice(name):
                 raise ValueError(f"Voice name '{name}' is reserved for default voices")
-            if voice_storage.name_exists(name, exclude_voice_id=voice_id):
+            if self.storage.name_exists(name, exclude_voice_id=voice_id):
                 raise ValueError(f"Voice with name '{name}' already exists")
 
         normalized_language_code = None
@@ -749,7 +759,7 @@ class VoiceManager:
                 raise ValueError("gender must be one of: male, female, neutral, unknown")
 
         # Update via storage
-        updated = voice_storage.update_voice(
+        updated = self.storage.update_voice(
             voice_id=voice_id,
             name=name,
             description=description,
@@ -761,7 +771,7 @@ class VoiceManager:
             raise ValueError(f"Failed to update voice '{voice_id}'")
 
         # Return updated voice data with computed display fields
-        updated_voice = voice_storage.get_voice(voice_id)
+        updated_voice = self.storage.get_voice(voice_id)
         if isinstance(updated_voice, dict):
             updated_voice.setdefault("display_name", updated_voice.get("name"))
             lc = updated_voice.get("language_code")
@@ -786,7 +796,7 @@ class VoiceManager:
         Raises:
             ValueError: If voice not found, not custom, or image invalid
         """
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if not voice_data:
             raise ValueError(f"Voice '{voice_id}' not found")
         if voice_data.get("type") != "custom":
@@ -806,9 +816,9 @@ class VoiceManager:
         dest = voice_dir / stored_name
         shutil.copy2(image_path, dest)
 
-        voice_storage.update_voice(voice_id=voice_id, image_filename=stored_name)
+        self.storage.update_voice(voice_id=voice_id, image_filename=stored_name)
 
-        updated = voice_storage.get_voice(voice_id)
+        updated = self.storage.get_voice(voice_id)
         if isinstance(updated, dict):
             updated.setdefault("display_name", updated.get("name"))
             lc = updated.get("language_code")
@@ -829,7 +839,7 @@ class VoiceManager:
         Returns:
             Path to image file, or None
         """
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self.storage.get_voice(voice_id)
         if not voice_data or voice_data.get("type") != "custom":
             return None
         image_filename = voice_data.get("image_filename")
