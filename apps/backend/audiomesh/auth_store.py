@@ -37,6 +37,7 @@ class SessionRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ConsentRecord(Base):
@@ -49,6 +50,7 @@ class ConsentRecord(Base):
     client_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 def issue_api_key(tenant_id: str) -> str:
@@ -67,24 +69,40 @@ def issue_api_key(tenant_id: str) -> str:
     return raw
 
 
-def api_key_is_valid(raw: Optional[str]) -> bool:
+def lookup_api_key(raw: Optional[str]) -> Optional[ApiKeyRecord]:
     if not raw:
-        return False
+        return None
     try:
         init_db()
         digest = _hash_secret(raw)
         with db.SessionLocal() as session:
             record = session.query(ApiKeyRecord).filter(ApiKeyRecord.key_hash == digest).one_or_none()
-            return record is not None
+            if record is None:
+                return None
+            session.expunge(record)
+            return record
     except Exception:
-        return False
+        return None
+
+
+def api_key_is_valid(raw: Optional[str]) -> bool:
+    return lookup_api_key(raw) is not None
 
 
 def create_session(user_id: str) -> str:
+    from datetime import timedelta
+
     init_db()
     session_id = secrets.token_urlsafe(32)
+    ttl_hours = int(os.getenv("SESSION_TTL_HOURS", "12"))
     with db.SessionLocal() as session:
-        session.add(SessionRecord(id=session_id, user_id=user_id))
+        session.add(
+            SessionRecord(
+                id=session_id,
+                user_id=user_id,
+                expires_at=datetime.now(timezone.utc) + timedelta(hours=ttl_hours),
+            )
+        )
         session.commit()
     return session_id
 
@@ -95,7 +113,12 @@ def session_is_valid(session_id: Optional[str]) -> bool:
     try:
         init_db()
         with db.SessionLocal() as session:
-            return session.get(SessionRecord, session_id) is not None
+            record = session.get(SessionRecord, session_id)
+            if record is None:
+                return False
+            if record.expires_at and record.expires_at < datetime.now(timezone.utc):
+                return False
+            return True
     except Exception:
         return False
 

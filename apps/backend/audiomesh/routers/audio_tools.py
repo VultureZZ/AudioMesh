@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from ..config import config
@@ -184,7 +184,15 @@ async def speaker_isolation_clip_audio(job_id: str, filename: str):
     response_model=VoiceCreateResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_voice_from_isolation_clip(payload: CreateVoiceFromIsolationClipRequest):
+async def create_voice_from_isolation_clip(payload: CreateVoiceFromIsolationClipRequest, request: Request):
+    from ..routes.voices import _require_clone_consent
+
+    _require_clone_consent(
+        request,
+        payload.voice_name,
+        payload.speaker_name or payload.voice_name,
+        "true" if payload.consent_attested else "false",
+    )
     try:
         clip_path = speaker_isolation_service.resolve_clip_audio_path(payload.job_id, payload.clip_id)
         voice_data = voice_manager.create_custom_voice(

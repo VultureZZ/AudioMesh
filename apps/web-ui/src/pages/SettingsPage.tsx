@@ -304,6 +304,20 @@ export function SettingsPage() {
     { value: '48000', label: '48000 Hz' },
   ];
 
+  const [loginUser, setLoginUser] = useState('admin');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginMessage, setLoginMessage] = useState<string | null>(null);
+
+  const handleLogin = async () => {
+    const response = await fetch(`${apiEndpoint.replace(/\/$/, '')}/api/v1/auth/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: loginUser, password: loginPassword }),
+    });
+    setLoginMessage(response.ok ? 'Signed in. The session cookie is stored by the browser.' : 'Login failed.');
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -311,6 +325,15 @@ export function SettingsPage() {
         <p className="mt-2 text-gray-600">
           Configure API connection and default preferences
         </p>
+      </div>
+
+      <div className="bg-white rounded-lg shadow p-6 space-y-4">
+        <Input label="Username" value={loginUser} onChange={(event) => setLoginUser(event.target.value)} />
+        <Input label="Password" type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} />
+        <Button onClick={handleLogin}>Sign in</Button>
+        {loginMessage && (
+          <Alert type={loginMessage.startsWith('Signed') ? 'success' : 'error'} message={loginMessage} />
+        )}
       </div>
 
       {saveMessage && (

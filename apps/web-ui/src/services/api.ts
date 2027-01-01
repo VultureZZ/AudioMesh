@@ -66,6 +66,7 @@ class ApiClient {
 
     this.client = axios.create({
       baseURL: this.baseURL,
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -909,6 +910,8 @@ class ApiClient {
         clip_id: clipId,
         voice_name: voiceName,
         voice_description: voiceDescription || null,
+        consent_attested: true,
+        speaker_name: voiceName,
       }
     );
     return response.data;

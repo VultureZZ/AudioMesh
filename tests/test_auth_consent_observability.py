@@ -56,6 +56,46 @@ def test_live_ready_and_metrics(client: TestClient) -> None:
     assert "audiomesh_requests_total" in metrics.text
 
 
+def test_clone_routes_require_consent(client: TestClient) -> None:
+    clips = client.post(
+        "/api/v1/voices/from-audio-clips",
+        data={"name": "ClipVoice", "clip_ranges": "[]"},
+        files={"audio_file": ("clip.wav", b"RIFF", "audio/wav")},
+    )
+    isolation = client.post(
+        "/api/v1/audio-tools/isolate-speakers/create-voice",
+        json={"job_id": "job", "clip_id": "clip", "voice_name": "IsoVoice"},
+    )
+    assert clips.status_code == 400
+    assert isolation.status_code == 400
+
+
+def test_tenant_cannot_read_another_tenants_job(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from audiomesh.config import config
+
+    monkeypatch.setattr(config, "API_KEY", "legacy-key")
+    key_a = client.post(
+        "/api/v1/auth/api-keys",
+        json={"tenant_id": "tenant-a"},
+        headers={"X-API-Key": "legacy-key"},
+    ).json()["api_key"]
+    key_b = client.post(
+        "/api/v1/auth/api-keys",
+        json={"tenant_id": "tenant-b"},
+        headers={"X-API-Key": "legacy-key"},
+    ).json()["api_key"]
+    created = client.post("/v1/jobs/tts", json={"payload": {"transcript": "Hi"}}, headers={"X-API-Key": key_a})
+    assert created.status_code == 202
+    foreign = client.get(f"/v1/jobs/{created.json()['job_id']}", headers={"X-API-Key": key_b})
+    assert foreign.status_code == 404
+    minted = client.post(
+        "/api/v1/auth/api-keys",
+        json={"tenant_id": "tenant-c"},
+        headers={"X-API-Key": key_b},
+    )
+    assert minted.status_code == 403
+
+
 def test_issued_api_key_is_hashed_and_accepted(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from audiomesh.config import config
 

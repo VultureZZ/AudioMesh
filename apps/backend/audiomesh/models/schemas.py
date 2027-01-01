@@ -847,3 +847,5 @@ class CreateVoiceFromIsolationClipRequest(BaseModel):
     clip_id: str = Field(..., description="Clip id from job results, e.g. speaker_1_clip_2")
     voice_name: str = Field(..., min_length=1, description="Name for the new voice")
     voice_description: Optional[str] = Field(None, description="Optional description")
+    consent_attested: bool = Field(False, description="Speaker consent attestation")
+    speaker_name: Optional[str] = Field(None, description="Speaker name for the consent audit")

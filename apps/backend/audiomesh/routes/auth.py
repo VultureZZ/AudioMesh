@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import os
+
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from ..auth_store import create_session, issue_api_key, record_consent
+from ..auth_store import constant_time_equals, create_session, issue_api_key, record_consent
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -25,13 +27,22 @@ class ConsentRequest(BaseModel):
     attested: bool
 
 
+def _client_ip(request: Request) -> str | None:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else None
+
+
 @router.post("/login")
 async def login(body: LoginRequest, response: Response) -> dict[str, str]:
-    import os
-
     expected_user = os.getenv("WEB_UI_USERNAME", "admin")
     expected_password = os.getenv("WEB_UI_PASSWORD", "")
-    if not expected_password or body.username != expected_user or body.password != expected_password:
+    if (
+        not expected_password
+        or not constant_time_equals(body.username, expected_user)
+        or not constant_time_equals(body.password, expected_password)
+    ):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     session_id = create_session(body.username)
     response.set_cookie(
@@ -39,13 +50,15 @@ async def login(body: LoginRequest, response: Response) -> dict[str, str]:
         session_id,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"},
     )
     return {"status": "ok"}
 
 
 @router.post("/api-keys")
-async def create_api_key(body: ApiKeyIssueRequest) -> dict[str, str]:
+async def create_api_key(body: ApiKeyIssueRequest, request: Request) -> dict[str, str]:
+    if not getattr(request.state, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Admin credentials are required to issue API keys")
     raw = issue_api_key(body.tenant_id)
     return {"api_key": raw, "tenant_id": body.tenant_id}
 
@@ -61,7 +74,7 @@ async def attest_consent(body: ConsentRequest, request: Request) -> dict[str, st
         voice_name=body.voice_name,
         speaker_name=body.speaker_name,
         attested=True,
-        client_ip=request.client.host if request.client else None,
+        client_ip=_client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
     return {"consent_id": consent_id, "status": "recorded"}

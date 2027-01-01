@@ -16,6 +16,7 @@ def create_job(
     job_type: str,
     payload: dict[str, Any],
     idempotency_key: Optional[str] = None,
+    tenant_id: str = "default",
 ) -> JobRecord:
     if job_type not in JOB_TYPES:
         raise ValueError(f"Unsupported job type: {job_type}")
@@ -26,7 +27,7 @@ def create_job(
         if idempotency_key:
             existing = (
                 session.query(JobRecord)
-                .filter(JobRecord.idempotency_key == idempotency_key)
+                .filter(JobRecord.idempotency_key == idempotency_key, JobRecord.tenant_id == tenant_id)
                 .one_or_none()
             )
             if existing:
@@ -35,6 +36,7 @@ def create_job(
         job = JobRecord(
             id=str(uuid.uuid4()),
             job_type=job_type,
+            tenant_id=tenant_id,
             status="queued",
             idempotency_key=idempotency_key,
             payload=payload,
@@ -49,13 +51,15 @@ def create_job(
         return job
 
 
-def get_job(job_id: str) -> Optional[JobRecord]:
+def get_job(job_id: str, tenant_id: Optional[str] = None) -> Optional[JobRecord]:
     from . import db
 
     db.init_db()
     with db.SessionLocal() as session:
         job = session.get(JobRecord, job_id)
         if job is None:
+            return None
+        if tenant_id is not None and job.tenant_id != tenant_id:
             return None
         session.expunge(job)
         return job

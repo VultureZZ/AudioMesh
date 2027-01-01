@@ -10,7 +10,7 @@ from fastapi import Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
-from ..auth_store import api_key_is_valid, session_is_valid
+from ..auth_store import lookup_api_key, session_is_valid
 from ..config import config
 
 _SKIP_PATHS = frozenset(
@@ -19,7 +19,6 @@ _SKIP_PATHS = frozenset(
         "/health",
         "/health/live",
         "/health/ready",
-        "/metrics",
         "/docs",
         "/openapi.json",
         "/redoc",
@@ -35,11 +34,12 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
 
         api_key: Optional[str] = request.headers.get("X-API-Key")
         session_id = request.cookies.get("audiomesh_session")
-        authorized = (
-            config.validate_api_key(api_key)
-            or api_key_is_valid(api_key)
-            or session_is_valid(session_id)
-        )
+        issued = lookup_api_key(api_key)
+        legacy_ok = config.validate_api_key(api_key)
+        session_ok = session_is_valid(session_id)
+        authorized = legacy_ok or issued is not None or session_ok
+        request.state.is_admin = bool(legacy_ok or session_ok)
+        request.state.tenant_id = issued.tenant_id if issued is not None else "default"
         if config.requires_api_key and not authorized:
             return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,

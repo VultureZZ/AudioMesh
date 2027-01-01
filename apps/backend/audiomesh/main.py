@@ -136,10 +136,18 @@ async def health_check():
 
 @app.get("/health/ready")
 async def readiness_check():
+    import os
+
     init_db()
     with engine.connect() as connection:
         connection.exec_driver_sql("SELECT 1")
-    return {"status": "ready", "database": "ok"}
+    redis_status = "skipped"
+    if os.getenv("REDIS_URL"):
+        from .queue import current_queue
+
+        current_queue().ping()
+        redis_status = "ok"
+    return {"status": "ready", "database": "ok", "redis": redis_status}
 
 
 @app.get("/metrics")

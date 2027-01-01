@@ -47,6 +47,7 @@ def _to_response(job) -> JobResponse:
 async def submit_job(
     job_type: str,
     body: JobCreateRequest,
+    request: Request,
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
 ) -> JobResponse:
     if job_type not in JOB_TYPES:
@@ -56,13 +57,15 @@ async def submit_job(
             status_code=503,
             detail=f"No capable worker is available for live {job_type} jobs",
         )
-    job = create_job(job_type, body.payload, idempotency_key=idempotency_key)
+    tenant_id = getattr(request.state, "tenant_id", "default")
+    job = create_job(job_type, body.payload, idempotency_key=idempotency_key, tenant_id=tenant_id)
     return _to_response(job)
 
 
 @router.get("/{job_id}", response_model=JobResponse)
-async def read_job(job_id: str) -> JobResponse:
-    job = get_job(job_id)
+async def read_job(job_id: str, request: Request) -> JobResponse:
+    tenant_id = None if getattr(request.state, "is_admin", False) else getattr(request.state, "tenant_id", "default")
+    job = get_job(job_id, tenant_id=tenant_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return _to_response(job)
