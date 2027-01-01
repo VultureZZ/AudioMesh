@@ -54,7 +54,7 @@ Upload podcast audio to detect ad segments, then export a clean MP3 or ads-only 
 
 ## Prerequisites
 
-- Python 3.8 or higher (3.12 recommended for Qwen3-TTS)
+- Python 3.11 or 3.12 (3.12 recommended for Qwen3-TTS)
 - Git
 - CUDA-capable GPU (recommended)
 - At least 8GB RAM

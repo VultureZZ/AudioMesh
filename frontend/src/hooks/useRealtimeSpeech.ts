@@ -9,14 +9,20 @@ type StatusMessage =
 
 type RealtimeClientState = 'disconnected' | 'connecting' | 'connected';
 
-function toWebSocketUrl(apiBaseUrl: string, path: string, apiKey?: string): string {
+function toWebSocketUrl(apiBaseUrl: string, path: string): string {
   const base = new URL(apiBaseUrl);
   const wsProtocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   const wsUrl = new URL(base.toString());
   wsUrl.protocol = wsProtocol;
   wsUrl.pathname = path;
-  if (apiKey) wsUrl.searchParams.set('api_key', apiKey);
   return wsUrl.toString();
+}
+
+function websocketProtocols(apiKey?: string): string[] {
+  if (apiKey?.trim()) {
+    return ['audiomesh', `audiomesh.apikey.${apiKey.trim()}`];
+  }
+  return ['audiomesh'];
 }
 
 export function useRealtimeSpeech(settings: AppSettings) {
@@ -32,8 +38,8 @@ export function useRealtimeSpeech(settings: AppSettings) {
   const onAudioChunkRef = useRef<((chunk: ArrayBuffer) => void) | null>(null);
 
   const wsUrl = useMemo(
-    () => toWebSocketUrl(settings.apiEndpoint, '/api/v1/speech/realtime', settings.apiKey),
-    [settings.apiEndpoint, settings.apiKey]
+    () => toWebSocketUrl(settings.apiEndpoint, '/api/v1/speech/realtime'),
+    [settings.apiEndpoint]
   );
 
   const connect = useCallback(() => {
@@ -46,7 +52,7 @@ export function useRealtimeSpeech(settings: AppSettings) {
     setAudioStats({ chunks: 0, bytes: 0 });
     setState('connecting');
 
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(wsUrl, websocketProtocols(settings.apiKey));
     ws.binaryType = 'arraybuffer';
 
     ws.onopen = () => {
@@ -75,8 +81,8 @@ export function useRealtimeSpeech(settings: AppSettings) {
         try {
           const parsed = JSON.parse(evt.data) as StatusMessage;
           setMessages((prev) => [...prev, parsed].slice(-200));
-          if (parsed.type === 'error' && typeof (parsed as any).message === 'string') {
-            setLastError((parsed as any).message);
+          if (parsed.type === 'error' && typeof parsed.message === 'string') {
+            setLastError(parsed.message);
           }
         } catch {
           setMessages((prev) => [...prev, { type: 'status', event: 'text', data: evt.data }].slice(-200));
@@ -96,7 +102,9 @@ export function useRealtimeSpeech(settings: AppSettings) {
     };
 
     wsRef.current = ws;
-  }, [wsUrl]);
+    // `state` is read only for the close-path message and would reconnect on every status change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wsUrl, settings.apiKey]);
 
   const disconnect = useCallback(() => {
     const ws = wsRef.current;

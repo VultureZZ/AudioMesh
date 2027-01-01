@@ -43,7 +43,7 @@ export function RealtimeGeneratePage() {
     if (audioContextRef.current.state !== 'running') {
       await audioContextRef.current.resume();
     }
-  }, []);
+  }, [volume]);
 
   const resetAudio = useCallback(async () => {
     const ctx = audioContextRef.current;
@@ -122,10 +122,14 @@ export function RealtimeGeneratePage() {
   // Extract upstream voice presets from status messages emitted by the backend.
   useEffect(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i] as any;
+      const m = messages[i] as {
+        type?: string;
+        event?: string;
+        data?: { voices?: unknown; default_voice?: unknown };
+      };
       if (m?.type === 'status' && m?.event === 'upstream_voice_presets' && m?.data) {
         const voices = Array.isArray(m.data.voices) ? (m.data.voices as string[]) : [];
-        const def = typeof m.data.default_voice === 'string' ? (m.data.default_voice as string) : null;
+        const def = typeof m.data.default_voice === 'string' ? m.data.default_voice : null;
         setUpstreamVoices(voices);
         setUpstreamDefaultVoice(def);
         // If no voice selected yet, set to default to avoid silent fallback surprises.

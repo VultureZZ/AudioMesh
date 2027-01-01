@@ -71,11 +71,38 @@ _message_limiter = _WsLimiter(requests_per_minute=config.RATE_LIMIT_PER_MINUTE *
 
 
 def _extract_api_key(ws: WebSocket) -> Optional[str]:
-    # Prefer query param (easy for browser WS), fall back to header for advanced clients.
-    key = ws.query_params.get("api_key")
-    if key:
-        return key
-    return ws.headers.get("x-api-key")
+    """Read the API key from headers or the WebSocket subprotocol list.
+
+    Browsers cannot set custom WebSocket headers, so the UI sends the key as a
+    subprotocol value ``audiomesh.apikey.<key>``. Query-string keys are ignored.
+    """
+    header_key = ws.headers.get("x-api-key")
+    if header_key:
+        return header_key
+    protocols = ws.headers.get("sec-websocket-protocol", "")
+    for part in protocols.split(","):
+        token = part.strip()
+        prefix = "audiomesh.apikey."
+        if token.startswith(prefix):
+            return token[len(prefix) :]
+    return None
+
+
+def _requested_subprotocol(ws: WebSocket) -> Optional[str]:
+    protocols = ws.headers.get("sec-websocket-protocol", "")
+    for part in protocols.split(","):
+        token = part.strip()
+        if token == "audiomesh" or token.startswith("audiomesh.apikey."):
+            return token
+    return None
+
+
+async def _accept_ws(ws: WebSocket) -> None:
+    protocol = _requested_subprotocol(ws)
+    if protocol:
+        await ws.accept(subprotocol=protocol)
+    else:
+        await ws.accept()
 
 
 @router.websocket("/realtime")
@@ -92,7 +119,7 @@ async def realtime_speech(ws: WebSocket) -> None:
     allowed, limit, remaining = await _connection_limiter.allow(rate_key)
     if not allowed:
         logger.info("[%s] Rejecting websocket: rate limit exceeded (key=%s)", conn_id, rate_key)
-        await ws.accept()
+        await _accept_ws(ws)
         await ws.send_text(
             json.dumps(
                 {
@@ -105,7 +132,7 @@ async def realtime_speech(ws: WebSocket) -> None:
         await ws.close(code=1013, reason="Rate limit exceeded")
         return
 
-    await ws.accept()
+    await _accept_ws(ws)
     logger.info(
         "[%s] WebSocket accepted. client=%s rate_key=%s remaining_connections=%s",
         conn_id,

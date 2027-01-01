@@ -103,7 +103,6 @@ export interface PodcastScriptRequest {
   /** Target episode length in minutes; drives script length (takes precedence over duration when set). */
   approximate_duration_minutes?: number;
   llm_provider?: LlmProvider;
-  openai_api_key?: string;
   openai_model?: string;
   ollama_url?: string;
   ollama_model?: string;
@@ -129,7 +128,6 @@ export interface PodcastGenerateRequest {
   duration?: string;
   save_to_library?: boolean;
   llm_provider?: LlmProvider;
-  openai_api_key?: string;
   openai_model?: string;
   ollama_url?: string;
   ollama_model?: string;

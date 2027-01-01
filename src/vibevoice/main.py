@@ -83,23 +83,20 @@ logger.info(
 )
 logger.info("=" * 80)
 
-# Add CORS middleware (allow all origins for development)
+# Starlette runs the last-added middleware first. Desired request order:
+# CORS (outermost) -> auth -> rate limit -> idle activity -> routes.
+# Adding in reverse order makes CORS wrap 401/429 responses and lets auth
+# populate request.state.api_key before rate limiting.
+app.add_middleware(IdleActivityMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(APIKeyAuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Add authentication middleware
-app.add_middleware(APIKeyAuthMiddleware)
-
-# Add rate limiting middleware
-app.add_middleware(RateLimitMiddleware)
-
-# Idle memory: last middleware added runs first on each request
-app.add_middleware(IdleActivityMiddleware)
 
 # Register routes
 app.include_router(speech.router)

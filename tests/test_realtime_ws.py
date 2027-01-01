@@ -16,6 +16,7 @@ class TestRealtimeWebSocket(unittest.TestCase):
         # Import inside setUp so we can patch config globals per-test.
         from vibevoice.config import config
 
+        self._previous_api_key = config.API_KEY
         # Require an API key for these tests.
         config.API_KEY = "test-key"
 
@@ -23,6 +24,11 @@ class TestRealtimeWebSocket(unittest.TestCase):
         from fastapi.testclient import TestClient
 
         self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        from vibevoice.config import config
+
+        config.API_KEY = self._previous_api_key
 
     def test_realtime_ws_requires_api_key(self) -> None:
         # No key should be rejected (policy violation 1008).
@@ -33,7 +39,8 @@ class TestRealtimeWebSocket(unittest.TestCase):
 
     def test_realtime_ws_happy_path_buffered_flush(self) -> None:
         with self.client.websocket_connect(
-            "/api/v1/speech/realtime?api_key=test-key"
+            "/api/v1/speech/realtime",
+            headers={"X-API-Key": "test-key"},
         ) as ws:
             # Initial status frame
             msg = ws.receive_text()

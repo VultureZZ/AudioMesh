@@ -17,6 +17,16 @@ from .voice_generator import voice_generator
 logger = logging.getLogger(__name__)
 
 
+def resolve_openai_api_key(_request_key: Optional[str] = None) -> str:
+    """Return the server-side OpenAI key. Client-supplied keys are ignored."""
+    from ..config import config
+
+    key = (config.OPENAI_API_KEY or "").strip()
+    if not key:
+        raise ValueError("OPENAI_API_KEY is not configured on the server")
+    return key
+
+
 def _resolve_voice_profile_for_script(
     voice_name: str,
     voice_storage: Any,
@@ -127,7 +137,7 @@ class PodcastGenerator:
             ollama_model: Optional custom Ollama model name
             approximate_duration_minutes: Optional target length in minutes for word-count targeting
             llm_provider: ``ollama`` (default) or ``openai``
-            openai_api_key: Required when llm_provider is openai
+            openai_api_key: Ignored; the server uses OPENAI_API_KEY from the environment
             openai_model: Optional OpenAI model id when llm_provider is openai
 
         Returns:
@@ -177,9 +187,7 @@ class PodcastGenerator:
 
         # Step 3: Generate script (Ollama or OpenAI)
         if provider == "openai":
-            key = (openai_api_key or "").strip()
-            if not key:
-                raise ValueError("openai_api_key is required when llm_provider is openai")
+            key = resolve_openai_api_key(openai_api_key)
             from .openai_text_client import generate_script_openai
 
             logger.info("Step 3: Generating script with OpenAI...")
@@ -290,9 +298,7 @@ class PodcastGenerator:
             raise ValueError(f"Unsupported llm_provider: {llm_provider}")
 
         if provider == "openai":
-            key = (openai_api_key or "").strip()
-            if not key:
-                raise ValueError("openai_api_key is required when llm_provider is openai")
+            key = resolve_openai_api_key(openai_api_key)
             from .openai_text_client import generate_script_openai
 
             script = generate_script_openai(
@@ -434,9 +440,7 @@ class PodcastGenerator:
             raise ValueError(f"Unsupported llm_provider: {llm_provider}")
 
         if provider == "openai":
-            key = (openai_api_key or "").strip()
-            if not key:
-                raise ValueError("openai_api_key is required when llm_provider is openai")
+            key = resolve_openai_api_key(openai_api_key)
             from .openai_text_client import generate_script_segments_openai
 
             try:

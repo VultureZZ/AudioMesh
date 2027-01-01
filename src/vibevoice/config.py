@@ -3,6 +3,7 @@ Configuration management for AudioMesh API.
 
 Loads configuration from environment variables or .env file.
 """
+import hmac
 import os
 from pathlib import Path
 from typing import Optional
@@ -30,6 +31,16 @@ class Config:
 
     # Rate limiting
     RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "100"))
+
+    # Browser origins allowed to call the API (comma-separated). Never use "*" with credentials.
+    ALLOWED_ORIGINS: list[str] = [
+        origin.strip()
+        for origin in os.getenv(
+            "ALLOWED_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost:3001",
+        ).split(",")
+        if origin.strip()
+    ]
 
     # Paths
     CUSTOM_VOICES_DIR: Path = Path(os.getenv("CUSTOM_VOICES_DIR", "custom_voices"))
@@ -326,8 +337,9 @@ class Config:
         if not self.requires_api_key:
             # No API key required, accept any key or no key
             return True
-        # API key required, validate against configured key
-        return provided_key == self.API_KEY
+        if not provided_key or not self.API_KEY:
+            return False
+        return hmac.compare_digest(provided_key, self.API_KEY)
 
 
 # Global configuration instance

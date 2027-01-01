@@ -29,9 +29,9 @@ export function Input(props: InputProps) {
   const errorClasses = error ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300';
 
   // Important: Do NOT forward the `multiline` prop to the DOM (React warns).
-  const { multiline: _multiline, ...inputProps } = restProps as Omit<InputProps, 'multiline'> & {
-    multiline?: boolean;
-  };
+  const restWithoutMultiline = { ...restProps } as Record<string, unknown>;
+  delete restWithoutMultiline.multiline;
+  const inputProps = restWithoutMultiline;
 
   const inputElement = isMultiline ? (
     <textarea
@@ -50,7 +50,7 @@ export function Input(props: InputProps) {
       {label && (
         <label className="block text-sm font-medium text-gray-700 mb-1">
           {label}
-          {inputProps.required && <span className="text-red-500 ml-1">*</span>}
+          {Boolean(inputProps.required) && <span className="text-red-500 ml-1">*</span>}
         </label>
       )}
       {inputElement}

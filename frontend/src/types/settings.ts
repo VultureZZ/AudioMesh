@@ -1,20 +1,20 @@
 /**
- * Settings interface for storing API endpoint, API key, and default preferences
+ * Settings interface for API endpoint and default preferences.
+ * Secrets are never persisted in localStorage.
  */
 
 export type PrimaryLlmProvider = 'ollama' | 'openai';
 
 export interface AppSettings {
   apiEndpoint: string;
+  /** Session-only AudioMesh API key. Not written to localStorage. */
   apiKey?: string;
   defaultLanguage: string;
   defaultOutputFormat: string;
   defaultSampleRate: number;
   /** Which LLM backs podcast script generation and segmentation (Ollama vs OpenAI Chat Completions). */
   primaryLlmProvider: PrimaryLlmProvider;
-  /** OpenAI API key when primary provider is ChatGPT (stored locally; sent to your AudioMesh API only). */
-  openaiApiKey?: string;
-  /** Model id for OpenAI (e.g. gpt-4o-mini). */
+  /** Model id for OpenAI (e.g. gpt-4o-mini). The provider key lives on the server. */
   openaiModel?: string;
   ollamaServerUrl?: string;
   ollamaModel?: string;
@@ -29,7 +29,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultOutputFormat: 'wav',
   defaultSampleRate: 24000,
   primaryLlmProvider: 'ollama',
-  openaiApiKey: '',
   openaiModel: 'gpt-4o-mini',
   ollamaServerUrl: 'http://localhost:11434',
   ollamaModel: 'llama3.2',

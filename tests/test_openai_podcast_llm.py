@@ -8,8 +8,11 @@ from vibevoice.services import openai_text_client as otc
 from vibevoice.services.podcast_generator import podcast_generator
 
 
-def test_generate_script_from_article_openai_requires_api_key() -> None:
-    with pytest.raises(ValueError, match="openai_api_key"):
+def test_generate_script_from_article_openai_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from vibevoice.config import config
+
+    monkeypatch.setattr(config, "OPENAI_API_KEY", None)
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         podcast_generator.generate_script_from_article(
             "Short article body for the episode.",
             "News",
@@ -21,8 +24,11 @@ def test_generate_script_from_article_openai_requires_api_key() -> None:
         )
 
 
-def test_generate_script_segments_openai_requires_api_key() -> None:
-    with pytest.raises(ValueError, match="openai_api_key"):
+def test_generate_script_segments_openai_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from vibevoice.config import config
+
+    monkeypatch.setattr(config, "OPENAI_API_KEY", None)
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         podcast_generator.generate_script_segments(
             "Speaker 1: Hello.",
             llm_provider="openai",

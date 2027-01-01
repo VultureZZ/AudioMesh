@@ -18,14 +18,14 @@ The default TTS backend is **Qwen3-TTS** (set `TTS_BACKEND=qwen3`). You can use 
 ### System Requirements
 
 - **Operating System**: Linux, macOS, or Windows
-- **Python**: 3.8 or higher (3.12 recommended for Qwen3-TTS)
+- **Python**: 3.11 or 3.12 (3.12 recommended for Qwen3-TTS)
 - **RAM**: Minimum 8GB (16GB recommended)
 - **Disk Space**: ~6GB for Qwen3-TTS models (or VibeVoice model if using legacy)
 - **GPU**: CUDA-capable GPU recommended (NVIDIA with CUDA 11.8+)
 
 ### Software Requirements
 
-1. **Python 3.8+**
+1. **Python 3.11–3.12**
    ```bash
    python --version
    ```
