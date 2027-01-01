@@ -46,7 +46,7 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
                 content={"detail": "Invalid or missing API key"},
             )
         if not config.requires_api_key and api_key and not (
-            config.validate_api_key(api_key) or api_key_is_valid(api_key)
+            config.validate_api_key(api_key) or lookup_api_key(api_key) is not None
         ):
             # Optional legacy mode still accepts missing keys.
             pass

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Optional
 
-from .db import JobRecord, SessionLocal, init_db, utcnow
+from .db import JobRecord, utcnow
 from .object_store import object_store
 from .queue import current_queue, retry_or_dead_letter
 
