@@ -107,6 +107,20 @@ def create_session(user_id: str) -> str:
     return session_id
 
 
+def delete_session(session_id: Optional[str]) -> None:
+    if not session_id:
+        return
+    try:
+        init_db()
+        with db.SessionLocal() as session:
+            record = session.get(SessionRecord, session_id)
+            if record is not None:
+                session.delete(record)
+                session.commit()
+    except Exception:
+        return
+
+
 def session_is_valid(session_id: Optional[str]) -> bool:
     if not session_id:
         return False
@@ -116,8 +130,12 @@ def session_is_valid(session_id: Optional[str]) -> bool:
             record = session.get(SessionRecord, session_id)
             if record is None:
                 return False
-            if record.expires_at and record.expires_at < datetime.now(timezone.utc):
-                return False
+            expires_at = record.expires_at
+            if expires_at is not None:
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+                if expires_at < datetime.now(timezone.utc):
+                    return False
             return True
     except Exception:
         return False

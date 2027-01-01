@@ -24,6 +24,7 @@ _SKIP_PATHS = frozenset(
         "/openapi.json",
         "/redoc",
         "/api/v1/auth/login",
+        "/api/v1/auth/logout",
         "/mcp",
         "/openai/actions/openapi.json",
     }

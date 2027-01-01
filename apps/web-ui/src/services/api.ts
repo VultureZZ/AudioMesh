@@ -54,6 +54,22 @@ import {
   OpenAIListModelsResponse,
 } from '../types/api';
 import { AppSettings } from '../types/settings';
+import { ApiError } from './apiError';
+import { notifyUnauthorized } from './authEvents';
+
+function requestUrl(error: AxiosError): string {
+  return `${error.config?.baseURL ?? ''}${error.config?.url ?? ''}`;
+}
+
+function maybeNotifyUnauthorized(error: AxiosError): void {
+  if (error.response?.status !== 401) {
+    return;
+  }
+  if (requestUrl(error).includes('/api/v1/auth/login')) {
+    return;
+  }
+  notifyUnauthorized();
+}
 
 class ApiClient {
   private client: AxiosInstance;
@@ -88,6 +104,8 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       async (error: AxiosError<ErrorResponse>) => {
+        maybeNotifyUnauthorized(error);
+        const status = error.response?.status;
         if (error.response?.data instanceof Blob) {
           const text = await error.response.data.text();
           let message = error.message;
@@ -101,16 +119,16 @@ class ApiClient {
               message = text.slice(0, 280);
             }
           }
-          throw new Error(message);
+          throw new ApiError(message, status);
         }
         if (error.response) {
           const errorData = error.response.data;
           const errorMessage = errorData?.detail || errorData?.error || error.message;
-          throw new Error(typeof errorMessage === 'string' ? errorMessage : error.message);
+          throw new ApiError(typeof errorMessage === 'string' ? errorMessage : error.message, status);
         } else if (error.request) {
-          throw new Error('Network error: Could not reach the API server');
+          throw new ApiError('Network error: Could not reach the API server');
         } else {
-          throw new Error(error.message || 'An unexpected error occurred');
+          throw new ApiError(error.message || 'An unexpected error occurred');
         }
       }
     );
@@ -123,6 +141,19 @@ class ApiClient {
     this.baseURL = settings.apiEndpoint;
     this.apiKey = settings.apiKey;
     this.client.defaults.baseURL = this.baseURL;
+  }
+
+  async getSession(): Promise<{ authenticated: boolean }> {
+    const response = await this.client.get<{ authenticated: boolean }>('/api/v1/auth/session');
+    return response.data;
+  }
+
+  async login(username: string, password: string): Promise<void> {
+    await this.client.post('/api/v1/auth/login', { username, password });
+  }
+
+  async logout(): Promise<void> {
+    await this.client.post('/api/v1/auth/logout');
   }
 
   /**

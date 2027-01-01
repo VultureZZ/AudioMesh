@@ -13,6 +13,8 @@ import { Alert } from '../components/Alert';
 import { SUPPORTED_LANGUAGES } from '../utils/languages';
 import type { AppSettings, PrimaryLlmProvider } from '../types/settings';
 import { apiClient } from '../services/api';
+import { LoginForm } from '../components/LoginForm';
+import { useAuth } from '../hooks/useAuth';
 
 const PRIMARY_LLM_OPTIONS: Array<{ value: PrimaryLlmProvider; label: string }> = [
   { value: 'ollama', label: 'Ollama (local)' },
@@ -45,6 +47,7 @@ function openAIModelOptionsFromIds(
 
 export function SettingsPage() {
   const { settings, saveSettings, clearSettings } = useSettings();
+  const { logout } = useAuth();
   const { healthCheck, error, getAceStepSettings, updateAceStepSettings, getAceStepModelCatalog } = useApi();
 
   const [apiEndpoint, setApiEndpoint] = useState(
@@ -304,20 +307,6 @@ export function SettingsPage() {
     { value: '48000', label: '48000 Hz' },
   ];
 
-  const [loginUser, setLoginUser] = useState('admin');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginMessage, setLoginMessage] = useState<string | null>(null);
-
-  const handleLogin = async () => {
-    const response = await fetch(`${apiEndpoint.replace(/\/$/, '')}/api/v1/auth/login`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: loginUser, password: loginPassword }),
-    });
-    setLoginMessage(response.ok ? 'Signed in. The session cookie is stored by the browser.' : 'Login failed.');
-  };
-
   return (
     <div className="space-y-6">
       <div>
@@ -328,12 +317,17 @@ export function SettingsPage() {
       </div>
 
       <div className="bg-white rounded-lg shadow p-6 space-y-4">
-        <Input label="Username" value={loginUser} onChange={(event) => setLoginUser(event.target.value)} />
-        <Input label="Password" type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} />
-        <Button onClick={handleLogin}>Sign in</Button>
-        {loginMessage && (
-          <Alert type={loginMessage.startsWith('Signed') ? 'success' : 'error'} message={loginMessage} />
-        )}
+        <div>
+          <h2 className="text-xl font-semibold text-gray-900">Web UI session</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Sign in with the web UI username and password. The browser stores an HttpOnly session cookie.
+            Passwords and session tokens are never written to localStorage.
+          </p>
+        </div>
+        <LoginForm submitLabel="Sign in again" />
+        <Button variant="secondary" onClick={() => void logout()}>
+          Sign out
+        </Button>
       </div>
 
       {saveMessage && (

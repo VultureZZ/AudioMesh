@@ -31,6 +31,40 @@ def test_login_rejects_bad_password(client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def test_session_and_logout_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'session.db'}")
+    monkeypatch.setenv("WEB_UI_PASSWORD", "secret-pass")
+    monkeypatch.setenv("API_KEY", "secret-key")
+    from audiomesh import db
+    from audiomesh.config import config
+    from audiomesh.main import app
+
+    monkeypatch.setattr(config, "API_KEY", "secret-key")
+    db.init_db(f"sqlite:///{tmp_path / 'session.db'}")
+    client = TestClient(app)
+
+    assert client.get("/api/v1/auth/session").status_code == 401
+    login = client.post("/api/v1/auth/login", json={"username": "admin", "password": "secret-pass"})
+    assert login.status_code == 200
+    session = client.get("/api/v1/auth/session")
+    assert session.status_code == 200
+    assert session.json()["authenticated"] is True
+    logout = client.post("/api/v1/auth/logout")
+    assert logout.status_code == 200
+    assert client.get("/api/v1/auth/session").status_code == 401
+
+
+def test_session_is_valid_with_sqlite_naive_expiry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'expiry.db'}")
+    from audiomesh import db
+    from audiomesh.auth_store import create_session, session_is_valid
+
+    db.init_db(f"sqlite:///{tmp_path / 'expiry.db'}")
+    session_id = create_session("admin")
+    assert session_is_valid(session_id) is True
+    assert session_is_valid("missing") is False
+
+
 def test_consent_requires_attestation(client: TestClient) -> None:
     response = client.post(
         "/api/v1/consent",

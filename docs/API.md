@@ -15,9 +15,18 @@ ChatGPT connects through the remote MCP server at `/mcp` with OAuth 2.1. See [CH
 API key auth is controlled by the `API_KEY` environment variable:
 
 - If **`API_KEY` is unset/empty**, all requests are accepted (even with no key).
-- If **`API_KEY` is set**, every request (except `/health`, `/docs`, `/openapi.json`, `/redoc`) must include an API key:
+- If **`API_KEY` is set**, every request (except `/health`, `/docs`, `/openapi.json`, `/redoc`, and the login/logout routes) must include an API key or a valid session cookie:
   - Header: `X-API-Key: <key>`
+  - Cookie: `audiomesh_session` from `POST /api/v1/auth/login`
   - Query-string `api_key` values are rejected so credentials do not leak into logs.
+
+Web UI session endpoints:
+
+- `POST /api/v1/auth/login` — body `{ "username", "password" }` using `WEB_UI_USERNAME` and `WEB_UI_PASSWORD`. Sets the HttpOnly session cookie.
+- `GET /api/v1/auth/session` — returns `{ "authenticated": true }` when the request is authorized.
+- `POST /api/v1/auth/logout` — clears the session cookie.
+
+The web UI shows a sign-in screen when these checks fail with 401, then reloads the current page after a successful login.
 
 ## Rate limiting
 

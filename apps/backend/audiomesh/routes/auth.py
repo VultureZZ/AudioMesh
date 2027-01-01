@@ -7,7 +7,13 @@ import os
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from ..auth_store import constant_time_equals, create_session, issue_api_key, record_consent
+from ..auth_store import (
+    constant_time_equals,
+    create_session,
+    delete_session,
+    issue_api_key,
+    record_consent,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -50,7 +56,28 @@ async def login(body: LoginRequest, response: Response) -> dict[str, str]:
         session_id,
         httponly=True,
         samesite="lax",
-        secure=os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"},
+        secure=_session_cookie_secure(),
+    )
+    return {"status": "ok"}
+
+
+def _session_cookie_secure() -> bool:
+    return os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
+
+
+@router.get("/session")
+async def session_status() -> dict[str, bool]:
+    return {"authenticated": True}
+
+
+@router.post("/logout")
+async def logout(request: Request, response: Response) -> dict[str, str]:
+    delete_session(request.cookies.get("audiomesh_session"))
+    response.delete_cookie(
+        "audiomesh_session",
+        httponly=True,
+        samesite="lax",
+        secure=_session_cookie_secure(),
     )
     return {"status": "ok"}
 

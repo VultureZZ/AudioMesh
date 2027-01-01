@@ -10,7 +10,8 @@ A modern React + TypeScript web interface for the AudioMesh text-to-speech API.
 - **Voice Profiles**: Analyze an audio file to derive a style profile and apply it to any voice (Ollama-assisted)
 - **Article Podcaster**: Generate a multi-voice podcast script from an article URL, then generate audio (Ollama-assisted)
 - **Podcast Library**: Save/search/download/delete generated podcasts from the on-disk library
-- **Settings**: Configure API endpoint, API key, and default preferences
+- **Sign-in**: Username and password screen when the API returns 401 or the session is missing
+- **Settings**: Configure API endpoint, API key, default preferences, and web UI session
 
 ## Prerequisites
 
@@ -40,7 +41,9 @@ npm run dev
 
 The app will be available at the host/port printed by Vite (defaults are configured in `vite.config.ts`).
 
-The UI calls the API at `VITE_API_URL` (or defaults to `http://localhost:8000`). A Vite `/api` proxy exists in `vite.config.ts`, but the current API client uses an absolute base URL, so the proxy is optional (the backend enables CORS for development).
+The UI calls the API at `VITE_API_URL` (or the current origin when that value is empty). A Vite `/api` proxy exists in `vite.config.ts`.
+
+If the API requires authentication, open the app and sign in with `WEB_UI_USERNAME` and `WEB_UI_PASSWORD`. The browser keeps an HttpOnly session cookie. A 401 response, including an expired session, returns you to the sign-in screen. After you sign in, the current page reloads its data. Use **Sign out** in the navigation bar or on Settings. Do not store the password or session token in localStorage.
 
 ## Build
 
@@ -81,11 +84,14 @@ Make sure to configure the `VITE_API_URL` environment variable in your deploymen
 
 ## Configuration
 
-Settings are stored in browser localStorage and can be configured through the Settings page in the UI:
+Non-secret settings are stored in browser localStorage and can be configured through the Settings page in the UI:
 
+- **Web UI session**: Sign in or sign out with the HttpOnly session cookie
 - **API Endpoint**: URL of the AudioMesh API server
-- **API Key**: Optional API key for authentication
+- **API Key**: Optional API key kept in memory for the current tab only
 - **Default Settings**: Default language, output format, and sample rate
+
+Run the isolated login regression tests with `npm test`.
 
 ## Project Structure
 
