@@ -137,7 +137,7 @@ Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=${REPO_DIR}/src
 EnvironmentFile=-${ENV_FILE}
 # Use bash so HOST/PORT from EnvironmentFile can be used.
-ExecStart=/usr/bin/env bash -lc '${VENV_PY} -m uvicorn vibevoice.main:app --host "\${HOST:-0.0.0.0}" --port "\${PORT:-8000}"'
+ExecStart=/usr/bin/env bash -lc '${VENV_PY} -m uvicorn audiomesh.main:app --host "\${HOST:-0.0.0.0}" --port "\${PORT:-8000}"'
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=30
@@ -154,7 +154,7 @@ if [[ "${WITH_WEB}" -eq 1 ]]; then
     exit 1
   fi
 
-  if [[ ! -d "${REPO_DIR}/frontend/node_modules" ]]; then
+  if [[ ! -d "${REPO_DIR}/apps/web-ui/node_modules" ]]; then
     echo "Installing frontend dependencies..."
     run_as_run_user "cd \"${REPO_DIR}/frontend\" && npm install"
   fi

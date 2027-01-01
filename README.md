@@ -123,23 +123,21 @@ Default voices (Qwen3 CustomVoice): Alice, Frank, Mary, Carter, Maya. Custom voi
 
 ```
 AudioMesh/
-├── README.md                 # This file
-├── requirements.txt          # Python dependencies
-├── .gitignore               # Git ignore patterns
-├── src/
-│   └── vibevoice/           # FastAPI backend (routes, services, middleware)
-├── frontend/                # React + TypeScript web UI
+├── apps/backend/            # FastAPI control plane (`audiomesh` package)
+├── apps/web-ui/             # React + TypeScript web UI
+├── apps/docs-site/          # Docusaurus docs
+├── packages/shared/         # Shared TypeScript types
+├── services/ml-tts/         # Qwen3-TTS worker
+├── services/ml-music/       # ACE-Step worker
+├── services/ml-asr/         # WhisperX / pyannote worker
+├── services/audio-mix/      # CPU mix worker
 ├── tests/
-│   ├── test_voice_generation.py  # Test script
-│   └── sample_transcript.txt     # Sample transcript
 ├── scripts/
-│   ├── setup_acestep.py     # ACE-Step music setup
-│   └── migrate_custom_voices_qwen3.py  # Optional custom-voice sidecar migration
+│   ├── setup_acestep.py
+│   └── migrate_custom_voices_qwen3.py
 ├── docs/
-│   ├── SETUP.md             # Detailed setup guide
-│   └── screenshots/         # Web UI screenshots (README)
-├── outputs/                  # Generated audio files
-├── models/                   # Downloaded models
+├── docker-compose.yml
+├── docker-compose.prod.yml
 └── custom_voices/           # Custom clone references and metadata (gitignored)
 ```
 
@@ -225,12 +223,12 @@ python run_api.py
 
 ### Option 2: Using uvicorn directly
 ```bash
-PYTHONPATH=src uvicorn vibevoice.main:app --host 0.0.0.0 --port 8000 --reload
+PYTHONPATH=src uvicorn audiomesh.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 ### Option 3: Using Python module
 ```bash
-PYTHONPATH=src python -m vibevoice.main
+PYTHONPATH=src python -m audiomesh.main
 ```
 
 Once running, access:
@@ -240,7 +238,7 @@ Once running, access:
 
 ## Running the Web UI
 
-The frontend lives in `frontend/`. See `frontend/README.md` for setup, development, and build instructions.
+The frontend lives in `apps/web-ui/`. See `apps/web-ui/README.md` for setup, development, and build instructions.
 
 ## API Endpoints
 
@@ -355,7 +353,7 @@ See the interactive API documentation at `/docs` for detailed request/response s
 
 This project structure is designed to support:
 
-- **API Development**: REST API endpoints in `src/vibevoice/`
+- **API Development**: REST API endpoints in `apps/backend/audiomesh/`
 - **Web Interface**: Build a frontend for voice generation
 - **Testing**: Expand test suite in `tests/`
 - **Documentation**: Add API documentation in `docs/`

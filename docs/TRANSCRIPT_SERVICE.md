@@ -124,7 +124,7 @@ audiomesh-api/
 │       ├── meeting_service.py       # NEW — Meeting CRUD + job management
 │       └── ...                      # EXISTING
 │
-├── frontend/src/
+├── apps/web-ui/src/
 │   ├── components/
 │   │   ├── meetings/                # NEW — Meeting UI components
 │   │   │   ├── MeetingUpload.tsx    # Drag-and-drop upload with progress

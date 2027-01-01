@@ -70,7 +70,7 @@ def main():
     speakers = sys.argv[1:] if len(sys.argv) > 1 else DEFAULT_SPEAKERS
     print("\nUsing speakers: %s" % ", ".join(speakers))
 
-    from vibevoice.services.voice_generator import voice_generator
+    from audiomesh.services.voice_generator import voice_generator
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     print("\nRunning voice generation...")

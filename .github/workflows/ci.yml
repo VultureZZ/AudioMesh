@@ -10,7 +10,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web-ui: ${{ steps.filter.outputs.web-ui }}
+      docs-site: ${{ steps.filter.outputs.docs-site }}
+      shared: ${{ steps.filter.outputs.shared }}
+      ml-tts: ${{ steps.filter.outputs.ml-tts }}
+      ml-music: ${{ steps.filter.outputs.ml-music }}
+      ml-asr: ${{ steps.filter.outputs.ml-asr }}
+      audio-mix: ${{ steps.filter.outputs.audio-mix }}
+      ci: ${{ steps.filter.outputs.ci }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'apps/backend/**'
+              - 'tests/**'
+              - 'requirements-ci.txt'
+            web-ui:
+              - 'apps/web-ui/**'
+              - 'packages/shared/**'
+            docs-site:
+              - 'apps/docs-site/**'
+            shared:
+              - 'packages/shared/**'
+            ml-tts:
+              - 'services/ml-tts/**'
+            ml-music:
+              - 'services/ml-music/**'
+            ml-asr:
+              - 'services/ml-asr/**'
+            audio-mix:
+              - 'services/audio-mix/**'
+            ci:
+              - '.github/workflows/**'
+              - 'package.json'
+              - 'pytest.ini'
+
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -24,22 +71,70 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-ci.txt
-      - name: Run pytest
-        run: pytest -q
+      - run: pytest -q
 
-  frontend:
+  web-ui:
+    needs: changes
+    if: needs.changes.outputs.web-ui == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: frontend
+        working-directory: apps/web-ui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: apps/web-ui/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+
+  shared:
+    needs: changes
+    if: needs.changes.outputs.shared == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/shared
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run typecheck
+
+  docs-site:
+    needs: changes
+    if: needs.changes.outputs.docs-site == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/docs-site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm run build
+
+  python-services:
+    needs: changes
+    if: needs.changes.outputs.ml-tts == 'true' || needs.changes.outputs.ml-music == 'true' || needs.changes.outputs.ml-asr == 'true' || needs.changes.outputs.audio-mix == 'true' || needs.changes.outputs.ci == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install fastapi uvicorn pytest
+          python -c "import ast, pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('services').rglob('*.py')]"

@@ -89,7 +89,7 @@ def main() -> int:
     from app.services.production_mixer import ProductionMixer
 
     try:
-        from vibevoice.config import config  # type: ignore
+        from audiomesh.config import config  # type: ignore
 
         out_root = args.out_dir or (config.OUTPUT_DIR / "audition_genre")
     except Exception:

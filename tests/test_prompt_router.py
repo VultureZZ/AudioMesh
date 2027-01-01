@@ -20,7 +20,7 @@ class TestPromptRouter(unittest.TestCase):
         mock_cfg = MagicMock()
         mock_cfg.STABLE_AUDIO_OPEN_ENABLED = False
         mock_cfg.SFX_FALLBACK_TO_ACESTEP = True
-        with patch("vibevoice.config.config", mock_cfg):
+        with patch("audiomesh.config.config", mock_cfg):
             router = PromptRouter()
         self.assertEqual(router.route("sfx_whoosh"), "acestep")
         self.assertEqual(router.route("foley"), "acestep")
@@ -31,7 +31,7 @@ class TestPromptRouter(unittest.TestCase):
         mock_cfg = MagicMock()
         mock_cfg.STABLE_AUDIO_OPEN_ENABLED = False
         mock_cfg.SFX_FALLBACK_TO_ACESTEP = False
-        with patch("vibevoice.config.config", mock_cfg):
+        with patch("audiomesh.config.config", mock_cfg):
             router = PromptRouter()
         self.assertEqual(router.route("sfx_whoosh"), "skip")
 

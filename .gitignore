@@ -54,6 +54,9 @@ Thumbs.db
 
 # Node.js
 node_modules/
+.docusaurus/
+apps/docs-site/build/
+packages/shared/dist/
 
 # Logs
 *.log

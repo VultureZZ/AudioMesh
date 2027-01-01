@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-# Project root (for `app` package) and src (for `vibevoice.config`).
+# Project root (for `app` package) and src (for `audiomesh.config`).
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 for p in (PROJECT_ROOT, PROJECT_ROOT / "src"):
     s = str(p)

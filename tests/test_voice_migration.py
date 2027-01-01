@@ -5,7 +5,7 @@ import json
 import wave
 from pathlib import Path
 
-from vibevoice.services.voice_migration import migrate_custom_voices
+from audiomesh.services.voice_migration import migrate_custom_voices
 
 
 def _write_silent_wav(path: Path) -> None:
