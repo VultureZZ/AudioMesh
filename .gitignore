@@ -25,6 +25,7 @@ wheels/
 venv/
 ENV/
 env/
+.venv-transcripts/
 
 # IDE
 .vscode/
@@ -56,3 +57,6 @@ node_modules/
 
 # Logs
 *.log
+
+# Runtime data
+transcripts/

@@ -151,10 +151,6 @@ export function PodcastPage() {
       genre,
       duration,
       llm_provider: settings.primaryLlmProvider ?? 'ollama',
-      openai_api_key:
-        settings.primaryLlmProvider === 'openai'
-          ? settings.openaiApiKey || undefined
-          : undefined,
       openai_model:
         settings.primaryLlmProvider === 'openai'
           ? settings.openaiModel || undefined
@@ -214,10 +210,6 @@ export function PodcastPage() {
         style: productionStyle,
         enabled_cues: enabledCues,
         llm_provider: settings.primaryLlmProvider ?? 'ollama',
-        openai_api_key:
-          settings.primaryLlmProvider === 'openai'
-            ? settings.openaiApiKey || undefined
-            : undefined,
         openai_model:
           settings.primaryLlmProvider === 'openai'
             ? settings.openaiModel || undefined
@@ -242,10 +234,6 @@ export function PodcastPage() {
       duration,
       save_to_library: saveToLibrary,
       llm_provider: settings.primaryLlmProvider ?? 'ollama',
-      openai_api_key:
-        settings.primaryLlmProvider === 'openai'
-          ? settings.openaiApiKey || undefined
-          : undefined,
       openai_model:
         settings.primaryLlmProvider === 'openai'
           ? settings.openaiModel || undefined

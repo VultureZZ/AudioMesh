@@ -13,7 +13,7 @@ API key auth is controlled by the `API_KEY` environment variable:
 - If **`API_KEY` is unset/empty**, all requests are accepted (even with no key).
 - If **`API_KEY` is set**, every request (except `/health`, `/docs`, `/openapi.json`, `/redoc`) must include an API key:
   - Header: `X-API-Key: <key>`
-  - Or query param: `?api_key=<key>`
+  - Query-string `api_key` values are rejected so credentials do not leak into logs.
 
 ## Rate limiting
 
@@ -43,8 +43,8 @@ Rate limiting is **per API key** (or `"anonymous"` if no key is provided) and is
 - `WS /api/v1/speech/realtime`
   - Description: **Realtime streaming** text-to-speech over WebSocket (PCM audio chunks).
   - Auth:
-    - Query param: `?api_key=<key>` (recommended for browsers)
-    - Or header: `X-API-Key: <key>`
+    - Header: `X-API-Key: <key>`
+    - Browser clients send the key as WebSocket subprotocol `audiomesh.apikey.<key>`
   - Client → server messages (JSON text frames):
     - `start`: `{ "type": "start", "cfg_scale"?: number, "inference_steps"?: number, "voice"?: string }`
     - `text`: `{ "type": "text", "text": string }` (buffered)

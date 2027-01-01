@@ -11,6 +11,7 @@ import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { LoadingSpinner } from '../../components/LoadingSpinner';
 import { useSettings } from '../../hooks/useSettings';
+import { apiClient } from '../../services/api';
 import { isValidAudioFile, validateVoiceName } from '../../utils/validation';
 
 type Toast = { id: string; type: 'success' | 'error' | 'info' | 'warning'; message: string };
@@ -36,12 +37,32 @@ function formatTime(seconds: number): string {
   return `${m}:${ss}`;
 }
 
-function clipStreamUrl(apiEndpoint: string, downloadUrl: string, apiKey?: string): string {
-  let u = `${apiEndpoint}${downloadUrl}`;
-  if (apiKey?.trim()) {
-    u += `${downloadUrl.includes('?') ? '&' : '?'}api_key=${encodeURIComponent(apiKey)}`;
-  }
-  return u;
+function clipStreamUrl(apiEndpoint: string, downloadUrl: string): string {
+  return `${apiEndpoint}${downloadUrl}`;
+}
+
+function AuthenticatedClipAudio({ src, className }: { src: string; className?: string }) {
+  const [blobUrl, setBlobUrl] = useState('');
+
+  useEffect(() => {
+    let objectUrl = '';
+    let cancelled = false;
+    void apiClient
+      .fetchAudioObjectUrl(src)
+      .then((url) => {
+        objectUrl = url;
+        if (!cancelled) setBlobUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setBlobUrl(src);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src]);
+
+  return <audio controls preload="none" className={className} src={blobUrl} />;
 }
 
 function phaseLabel(submitting: boolean, status: SpeakerIsolationStatusResponse | null): string {
@@ -197,8 +218,8 @@ export function VoiceIsolatorPage() {
 
   const modalPreviewSrc = useMemo(() => {
     if (!modalClip) return '';
-    return clipStreamUrl(settings.apiEndpoint, modalClip.download_url, settings.apiKey);
-  }, [modalClip, settings.apiEndpoint, settings.apiKey]);
+    return clipStreamUrl(settings.apiEndpoint, modalClip.download_url);
+  }, [modalClip, settings.apiEndpoint]);
 
   const barPct = progressValue(submitting, uploadPct, status);
 
@@ -344,11 +365,9 @@ export function VoiceIsolatorPage() {
                             Create Voice from This Clip
                           </button>
                         </div>
-                        <audio
-                          controls
-                          preload="none"
+                        <AuthenticatedClipAudio
                           className="mt-2 w-full max-w-full"
-                          src={clipStreamUrl(settings.apiEndpoint, clip.download_url, settings.apiKey)}
+                          src={clipStreamUrl(settings.apiEndpoint, clip.download_url)}
                         />
                       </li>
                     ))}
@@ -404,7 +423,7 @@ export function VoiceIsolatorPage() {
             </div>
 
             <p className="text-xs text-gray-500 mt-3">Preview (same clip as on the card)</p>
-            <audio controls preload="none" className="mt-1 w-full" src={modalPreviewSrc} />
+            <AuthenticatedClipAudio className="mt-1 w-full" src={modalPreviewSrc} />
 
             {modalError && (
               <div className="mt-3">

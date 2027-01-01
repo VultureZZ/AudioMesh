@@ -176,9 +176,13 @@ class ApiClient {
     const decoder = new TextDecoder();
     let buffer = '';
 
-    while (true) {
+    let streamDone = false;
+    while (!streamDone) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        streamDone = true;
+        break;
+      }
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
@@ -590,11 +594,36 @@ class ApiClient {
   /**
    * List Chat Completions–capable model IDs from OpenAI for the given API key.
    */
-  async listOpenAIModels(openaiApiKey: string): Promise<OpenAIListModelsResponse> {
-    const response = await this.client.post<OpenAIListModelsResponse>('/api/v1/settings/openai/models', {
-      openai_api_key: openaiApiKey,
-    });
+  async listOpenAIModels(): Promise<OpenAIListModelsResponse> {
+    const response = await this.client.get<OpenAIListModelsResponse>('/api/v1/settings/openai/models');
     return response.data;
+  }
+
+  async getProviderStatus(): Promise<{
+    openai_configured: boolean;
+    anthropic_configured: boolean;
+    hf_configured: boolean;
+  }> {
+    const response = await this.client.get('/api/v1/settings/providers');
+    return response.data;
+  }
+
+  /**
+   * Fetch a protected audio URL with the session API key and return a blob URL.
+   * HTML media elements cannot send X-API-Key, so query-string keys are not used.
+   */
+  async fetchAudioObjectUrl(pathOrUrl: string): Promise<string> {
+    const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${this.baseURL}${pathOrUrl}`;
+    const headers: Record<string, string> = {};
+    if (this.apiKey) {
+      headers['X-API-Key'] = this.apiKey;
+    }
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      throw new Error('Failed to load audio');
+    }
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
   }
 
   /**

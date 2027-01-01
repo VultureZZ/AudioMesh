@@ -2,54 +2,36 @@
 API key authentication middleware.
 
 If API_KEY is not set in environment, any API key (or no key) is accepted.
-If API_KEY is set, validates against it.
+If API_KEY is set, validates against it using a constant-time comparison.
+
+Credentials are accepted only via the ``X-API-Key`` header. Query-string
+``api_key`` values are rejected so secrets do not leak into access logs.
 """
 from typing import Callable, Optional
 
-from fastapi import Request, HTTPException, status
+from fastapi import Request, status
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 
 from ..config import config
+
+_SKIP_PATHS = frozenset({"/", "/health", "/docs", "/openapi.json", "/redoc"})
 
 
 class APIKeyAuthMiddleware(BaseHTTPMiddleware):
     """Middleware for API key authentication."""
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        """
-        Process request and validate API key if required.
-
-        Args:
-            request: The incoming request
-            call_next: The next middleware/handler
-
-        Returns:
-            Response from the next handler or 401 if authentication fails
-        """
-        # Skip authentication for health check and docs endpoints
-        if request.url.path in ["/health", "/docs", "/openapi.json", "/redoc"]:
+        if request.method == "OPTIONS" or request.url.path in _SKIP_PATHS:
             return await call_next(request)
 
-        # Extract API key from header or query parameter
-        api_key: Optional[str] = None
+        api_key: Optional[str] = request.headers.get("X-API-Key")
 
-        # Check X-API-Key header
-        if "X-API-Key" in request.headers:
-            api_key = request.headers["X-API-Key"]
-        # Check api_key query parameter
-        elif "api_key" in request.query_params:
-            api_key = request.query_params["api_key"]
-
-        # Validate API key
         if not config.validate_api_key(api_key):
-            raise HTTPException(
+            return JSONResponse(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or missing API key",
+                content={"detail": "Invalid or missing API key"},
             )
 
-        # Store API key in request state for rate limiting
-        # Use a default key if none provided (for rate limiting purposes)
         request.state.api_key = api_key or "anonymous"
-
         return await call_next(request)

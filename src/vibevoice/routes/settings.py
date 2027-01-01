@@ -7,13 +7,14 @@ import logging
 import httpx
 from fastapi import APIRouter, HTTPException, status
 
+from ..config import config
 from ..models.schemas import (
     AceStepModelCatalogResponse,
     AceStepRuntimeSettingsResponse,
     AceStepRuntimeSettingsUpdateRequest,
     ErrorResponse,
-    OpenAIListModelsRequest,
     OpenAIListModelsResponse,
+    ProviderStatusResponse,
 )
 from ..services.acestep_settings import acestep_settings_service
 from ..services.music_process import music_process_manager
@@ -87,18 +88,39 @@ async def get_acestep_model_catalog() -> AceStepModelCatalogResponse:
     return AceStepModelCatalogResponse(**catalog)
 
 
+@router.get(
+    "/providers",
+    response_model=ProviderStatusResponse,
+)
+async def get_provider_status() -> ProviderStatusResponse:
+    """Report which server-side provider secrets are configured. Never returns secret values."""
+    return ProviderStatusResponse(
+        openai_configured=bool((config.OPENAI_API_KEY or "").strip()),
+        anthropic_configured=bool((config.ANTHROPIC_API_KEY or "").strip()),
+        hf_configured=bool((config.HF_TOKEN or "").strip()),
+    )
+
+
 @router.post(
     "/openai/models",
     response_model=OpenAIListModelsResponse,
     responses={400: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
 )
-async def list_openai_chat_models(body: OpenAIListModelsRequest) -> OpenAIListModelsResponse:
+@router.get(
+    "/openai/models",
+    response_model=OpenAIListModelsResponse,
+    responses={400: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def list_openai_chat_models() -> OpenAIListModelsResponse:
     """
-    List model IDs from OpenAI ``GET /v1/models`` for the given API key, filtered for chat-style models.
+    List model IDs from OpenAI ``GET /v1/models`` using the server-side ``OPENAI_API_KEY``.
     """
-    key = (body.openai_api_key or "").strip()
+    key = (config.OPENAI_API_KEY or "").strip()
     if not key:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="openai_api_key is required")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OPENAI_API_KEY is not configured on the server",
+        )
 
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:

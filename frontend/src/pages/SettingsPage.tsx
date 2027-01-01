@@ -63,7 +63,7 @@ export function SettingsPage() {
   const [primaryLlmProvider, setPrimaryLlmProvider] = useState<PrimaryLlmProvider>(
     settings.primaryLlmProvider ?? 'ollama'
   );
-  const [openaiApiKey, setOpenaiApiKey] = useState(settings.openaiApiKey || '');
+  const [openaiConfigured, setOpenaiConfigured] = useState(false);
   const [openaiModel, setOpenaiModel] = useState(
     settings.openaiModel || 'gpt-4o-mini'
   );
@@ -106,7 +106,6 @@ export function SettingsPage() {
     setDefaultOutputFormat(settings.defaultOutputFormat);
     setDefaultSampleRate(settings.defaultSampleRate.toString());
     setPrimaryLlmProvider(settings.primaryLlmProvider ?? 'ollama');
-    setOpenaiApiKey(settings.openaiApiKey || '');
     setOpenaiModel(settings.openaiModel || 'gpt-4o-mini');
     setOllamaServerUrl(
       settings.ollamaServerUrl || 'http://localhost:11434'
@@ -147,16 +146,17 @@ export function SettingsPage() {
   }, [getAceStepModelCatalog, getAceStepSettings]);
 
   const loadOpenAIModels = useCallback(async () => {
-    const key = openaiApiKey.trim();
-    if (!key) {
-      setOpenaiModelOptions(FALLBACK_OPENAI_MODEL_OPTIONS);
-      setOpenaiModelsError(null);
-      return;
-    }
     setOpenaiModelsLoading(true);
     setOpenaiModelsError(null);
     try {
-      const res = await apiClient.listOpenAIModels(key);
+      const status = await apiClient.getProviderStatus();
+      setOpenaiConfigured(status.openai_configured);
+      if (!status.openai_configured) {
+        setOpenaiModelOptions(FALLBACK_OPENAI_MODEL_OPTIONS);
+        setOpenaiModelsError('OPENAI_API_KEY is not configured on the server.');
+        return;
+      }
+      const res = await apiClient.listOpenAIModels();
       const ids = res.models ?? [];
       const cur = openaiModelRef.current;
       setOpenaiModelOptions(openAIModelOptionsFromIds(ids, cur));
@@ -166,23 +166,17 @@ export function SettingsPage() {
     } finally {
       setOpenaiModelsLoading(false);
     }
-  }, [openaiApiKey]);
+  }, []);
 
   useEffect(() => {
     if (primaryLlmProvider !== 'openai') {
-      return undefined;
-    }
-    const key = openaiApiKey.trim();
-    if (!key) {
-      setOpenaiModelOptions(FALLBACK_OPENAI_MODEL_OPTIONS);
-      setOpenaiModelsError(null);
       return undefined;
     }
     const timer = window.setTimeout(() => {
       void loadOpenAIModels();
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [primaryLlmProvider, openaiApiKey, loadOpenAIModels]);
+  }, [primaryLlmProvider, loadOpenAIModels]);
 
   const openaiModelSelectOptions = useMemo(() => {
     if (openaiModelOptions.some((o) => o.value === openaiModel)) {
@@ -199,7 +193,6 @@ export function SettingsPage() {
       defaultOutputFormat,
       defaultSampleRate: parseInt(defaultSampleRate, 10),
       primaryLlmProvider,
-      openaiApiKey: openaiApiKey.trim() || undefined,
       openaiModel: openaiModel.trim() || undefined,
       ollamaServerUrl: ollamaServerUrl.trim() || undefined,
       ollamaModel: ollamaModel.trim() || undefined,
@@ -213,7 +206,6 @@ export function SettingsPage() {
     defaultOutputFormat,
     defaultSampleRate,
     primaryLlmProvider,
-    openaiApiKey,
     openaiModel,
     ollamaServerUrl,
     ollamaModel,
@@ -353,6 +345,9 @@ export function SettingsPage() {
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Leave empty if no API key is required"
             />
+            <p className="text-sm text-gray-600">
+              The API key is kept in memory for this browser tab only and is not stored in localStorage.
+            </p>
 
             <div className="flex gap-2">
               <Button
@@ -396,14 +391,12 @@ export function SettingsPage() {
             />
             {primaryLlmProvider === 'openai' && (
               <>
-                <Input
-                  label="OpenAI API key"
-                  type="password"
-                  value={openaiApiKey}
-                  onChange={(e) => setOpenaiApiKey(e.target.value)}
-                  onBlur={() => persistFormSettingsToStorage()}
-                  placeholder="sk-..."
-                />
+                <p className="text-sm text-gray-600">
+                  OpenAI requests use the server-side <code>OPENAI_API_KEY</code>.
+                  {openaiConfigured
+                    ? ' A server key is configured.'
+                    : ' No server key is configured yet.'}
+                </p>
                 <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                   <div className="flex-1 min-w-0">
                     <Select
@@ -421,7 +414,7 @@ export function SettingsPage() {
                     type="button"
                     variant="secondary"
                     onClick={() => void loadOpenAIModels()}
-                    disabled={!openaiApiKey.trim() || openaiModelsLoading}
+                    disabled={openaiModelsLoading}
                     isLoading={openaiModelsLoading}
                   >
                     Refresh models
@@ -434,8 +427,7 @@ export function SettingsPage() {
                   <p className="text-sm text-gray-500">Loading models from OpenAI…</p>
                 )}
                 <p className="text-sm text-gray-600">
-                  The list comes from your OpenAI account (GET /v1/models). Enter an API key above, then pick a
-                  model or use Refresh models.
+                  The list comes from the server OpenAI account (GET /v1/models). Pick a model or use Refresh models.
                 </p>
               </>
             )}

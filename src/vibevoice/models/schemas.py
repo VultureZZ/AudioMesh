@@ -166,7 +166,10 @@ class PodcastScriptRequest(PodcastScriptDurationInputs):
         default="ollama",
         description="LLM for script generation and segmentation: local Ollama or OpenAI Chat Completions",
     )
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API key when llm_provider is openai")
+    openai_api_key: Optional[str] = Field(
+        None,
+        description="Deprecated and ignored. Configure OPENAI_API_KEY on the server.",
+    )
     openai_model: Optional[str] = Field(None, description="OpenAI model id (e.g. gpt-4o-mini) when llm_provider is openai")
     ollama_url: Optional[str] = Field(None, description="Optional custom Ollama server URL")
     ollama_model: Optional[str] = Field(None, description="Optional custom Ollama model name")
@@ -198,7 +201,10 @@ class PodcastArticleScriptRequest(PodcastScriptDurationInputs):
         default="ollama",
         description="LLM for script generation and segmentation: local Ollama or OpenAI Chat Completions",
     )
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API key when llm_provider is openai")
+    openai_api_key: Optional[str] = Field(
+        None,
+        description="Deprecated and ignored. Configure OPENAI_API_KEY on the server.",
+    )
     openai_model: Optional[str] = Field(None, description="OpenAI model id when llm_provider is openai")
     ollama_url: Optional[str] = Field(None, description="Optional custom Ollama server URL")
     ollama_model: Optional[str] = Field(None, description="Optional custom Ollama model name")
@@ -283,7 +289,10 @@ class PodcastGenerateRequest(BaseModel):
         default="ollama",
         description="LLM for script segmentation metadata returned with the response",
     )
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API key when llm_provider is openai")
+    openai_api_key: Optional[str] = Field(
+        None,
+        description="Deprecated and ignored. Configure OPENAI_API_KEY on the server.",
+    )
     openai_model: Optional[str] = Field(None, description="OpenAI model id when llm_provider is openai")
     ollama_url: Optional[str] = Field(None, description="Optional custom Ollama server URL")
     ollama_model: Optional[str] = Field(None, description="Optional custom Ollama model name")
@@ -336,7 +345,10 @@ class PodcastProductionRequest(BaseModel):
         default="ollama",
         description="LLM for script segmentation (Director still uses Ollama)",
     )
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API key when llm_provider is openai")
+    openai_api_key: Optional[str] = Field(
+        None,
+        description="Deprecated and ignored. Configure OPENAI_API_KEY on the server.",
+    )
     openai_model: Optional[str] = Field(None, description="OpenAI model id when llm_provider is openai")
     ollama_url: Optional[str] = Field(None, description="Optional custom Ollama server URL")
     ollama_model: Optional[str] = Field(None, description="Optional custom Ollama model name")
@@ -397,7 +409,10 @@ class PodcastCompareRequest(BaseModel):
         default="ollama",
         description="LLM for script segmentation (Director still uses Ollama)",
     )
-    openai_api_key: Optional[str] = Field(None, description="OpenAI API key when llm_provider is openai")
+    openai_api_key: Optional[str] = Field(
+        None,
+        description="Deprecated and ignored. Configure OPENAI_API_KEY on the server.",
+    )
     openai_model: Optional[str] = Field(None, description="OpenAI model id when llm_provider is openai")
     ollama_url: Optional[str] = Field(None, description="Optional Ollama URL for Director")
     ollama_model: Optional[str] = Field(None, description="Optional Ollama model")
@@ -586,16 +601,18 @@ class AceStepModelCatalogResponse(BaseModel):
     current: Dict[str, str] = Field(default_factory=dict, description="Currently effective runtime settings")
 
 
-class OpenAIListModelsRequest(BaseModel):
-    """Request to list OpenAI models available to the user's API key (Chat Completions–capable ids)."""
-
-    openai_api_key: str = Field(..., min_length=1, description="OpenAI API key (Bearer)")
-
-
 class OpenAIListModelsResponse(BaseModel):
     """Model IDs from OpenAI /v1/models filtered for chat/completions-style use."""
 
     models: List[str] = Field(default_factory=list, description="Sorted unique model ids")
+
+
+class ProviderStatusResponse(BaseModel):
+    """Whether server-side provider secrets are configured. Secret values are never returned."""
+
+    openai_configured: bool
+    anthropic_configured: bool
+    hf_configured: bool
 
 
 class MusicPresetRequest(BaseModel):

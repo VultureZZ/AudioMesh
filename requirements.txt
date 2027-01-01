@@ -1,7 +1,9 @@
 # Core dependencies
-# huggingface_hub range matches transformers 4.57.x and whisperx (hub 1.x breaks those pins).
+# huggingface_hub range matches transformers 4.57.x.
 huggingface_hub>=0.34.0,<1.0
-torch>=2.0.0
+# Align torch with WhisperX 3.8.x, which requires torch~=2.8.0.
+torch>=2.8.0,<2.9.0
+torchaudio>=2.8.0,<2.9.0
 numpy>=1.24.0
 
 # Qwen3-TTS stack: PyPI qwen-tts pins these; listing them here prevents another package
@@ -58,9 +60,12 @@ faster-whisper>=1.1.1; python_version < "3.13"
 # Optional: flash-attn for lower GPU memory with Qwen3-TTS (pip install flash-attn --no-build-isolation)
 
 # Transcript service dependencies
-whisperx>=3.1.0
-pyannote.audio>=3.1.0
-pyannote.core>=5.0.0
+# WhisperX 3.8.0+ officially supports pyannote.audio 4.x (PR #1349, Feb 2026).
+# Current WhisperX 3.8.6 requires pyannote-audio>=4.0.0, so pinning pyannote<4.0
+# would break a fresh install. Isolate ASR in its own worker in a later change.
+whisperx>=3.8.0,<3.9.0
+pyannote.audio>=4.0.0,<5.0.0
+pyannote.core>=6.0.0
 speechbrain>=1.0.0
 anthropic>=0.25.0
 reportlab>=4.0.0

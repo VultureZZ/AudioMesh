@@ -45,6 +45,8 @@ export function VoiceProfileModal({
       setError(null);
       setSuccess(null);
     }
+    // loadProfile is recreated each render; opening the modal is the intended trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, voiceId]);
 
   const loadProfile = async () => {

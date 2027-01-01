@@ -4,6 +4,7 @@
 
 import { useRef, useEffect, useState } from 'react';
 import { formatDuration } from '../utils/format';
+import { apiClient } from '../services/api';
 
 interface AudioPlayerProps {
   src: string;
@@ -12,10 +13,41 @@ interface AudioPlayerProps {
 
 export function AudioPlayer({ src, filename }: AudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [resolvedSrc, setResolvedSrc] = useState(src);
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    async function resolveSrc() {
+      if (!src || src.startsWith('blob:') || src.startsWith('data:')) {
+        setResolvedSrc(src);
+        return;
+      }
+      try {
+        objectUrl = await apiClient.fetchAudioObjectUrl(src);
+        if (!cancelled) {
+          setResolvedSrc(objectUrl);
+        }
+      } catch {
+        if (!cancelled) {
+          setResolvedSrc(src);
+        }
+      }
+    }
+
+    void resolveSrc();
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [src]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -40,7 +72,7 @@ export function AudioPlayer({ src, filename }: AudioPlayerProps) {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('loadeddata', handleLoadedData);
     };
-  }, []);
+  }, [resolvedSrc]);
 
   const togglePlayPause = () => {
     const audio = audioRef.current;
@@ -67,7 +99,7 @@ export function AudioPlayer({ src, filename }: AudioPlayerProps) {
 
   return (
     <div className="w-full bg-gray-50 border rounded-lg p-4">
-      <audio ref={audioRef} src={src} preload="metadata" />
+      <audio ref={audioRef} src={resolvedSrc} preload="metadata" />
       
       {filename && (
         <p className="text-sm font-medium text-gray-700 mb-2 truncate">{filename}</p>
