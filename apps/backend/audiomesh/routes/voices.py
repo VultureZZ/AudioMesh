@@ -2,14 +2,16 @@
 Voice management endpoints.
 """
 import json
+import os
 import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 
+from ..auth_store import record_consent
 from ..models.schemas import (
     AudioValidationFeedback,
     ErrorResponse,
@@ -283,6 +285,7 @@ async def _create_voice_from_clips_impl(
     },
 )
 async def create_voice(
+    request: Request,
     name: str = Form(...),
     description: str = Form(None),
     creation_source: str = Form("audio"),
@@ -294,6 +297,8 @@ async def create_voice(
     keywords: str = Form(None),
     language_code: str = Form(None),
     gender: str = Form(None),
+    consent_attested: str = Form("false"),
+    speaker_name: str = Form(""),
 ) -> VoiceCreateResponse:
     """
     Create a voice: from audio files, from clips in one file, or from a text description (VoiceDesign).
@@ -309,6 +314,23 @@ async def create_voice(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="creation_source must be one of: audio, clips, prompt",
         )
+
+    if source in ("audio", "clips"):
+        required = os.getenv("CONSENT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}
+        attested = str(consent_attested).strip().lower() in {"1", "true", "yes", "on"}
+        if required and not attested:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Speaker consent attestation is required before voice cloning",
+            )
+        if attested:
+            record_consent(
+                voice_name=name,
+                speaker_name=speaker_name or name,
+                attested=True,
+                client_ip=request.client.host if request.client else None,
+                user_agent=request.headers.get("user-agent"),
+            )
 
     if source == "prompt":
         if not voice_design_prompt or not voice_design_prompt.strip():
@@ -440,6 +462,24 @@ async def create_voice(
             temp_image_path.unlink()
 
 
+def _require_clone_consent(request: Request, voice_name: str, speaker_name: str, consent_attested: str) -> None:
+    required = os.getenv("CONSENT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}
+    attested = str(consent_attested).strip().lower() in {"1", "true", "yes", "on"}
+    if required and not attested:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Speaker consent attestation is required before voice cloning",
+        )
+    if attested:
+        record_consent(
+            voice_name=voice_name,
+            speaker_name=speaker_name or voice_name,
+            attested=True,
+            client_ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+
+
 @router.post(
     "/from-audio-clips",
     response_model=VoiceCreateResponse,
@@ -451,6 +491,7 @@ async def create_voice(
     },
 )
 async def create_voice_from_audio_clips(
+    request: Request,
     name: str = Form(...),
     description: str = Form(None),
     audio_file: UploadFile = File(...),
@@ -459,10 +500,13 @@ async def create_voice_from_audio_clips(
     keywords: str = Form(None),
     language_code: str = Form(None),
     gender: str = Form(None),
+    consent_attested: str = Form("false"),
+    speaker_name: str = Form(""),
 ) -> VoiceCreateResponse:
     """
     Create a voice from clips within a single audio file (alias for POST / with creation_source=clips).
     """
+    _require_clone_consent(request, name, speaker_name, consent_attested)
     if not audio_file.filename:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Audio file must have a filename")
     return await _create_voice_from_clips_impl(

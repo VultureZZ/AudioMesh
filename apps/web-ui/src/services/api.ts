@@ -66,6 +66,7 @@ class ApiClient {
 
     this.client = axios.create({
       baseURL: this.baseURL,
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -301,9 +302,15 @@ class ApiClient {
     language_code?: string;
     gender?: string;
     image?: File;
+    consent_attested?: boolean;
+    speaker_name?: string;
   }): Promise<VoiceCreateResponse> {
     const formData = new FormData();
     formData.append('name', params.name);
+    formData.append('consent_attested', params.consent_attested ? 'true' : 'false');
+    if (params.speaker_name) {
+      formData.append('speaker_name', params.speaker_name);
+    }
     if (params.description) {
       formData.append('description', params.description);
     }
@@ -894,7 +901,9 @@ class ApiClient {
     jobId: string,
     clipId: string,
     voiceName: string,
-    voiceDescription?: string
+    voiceDescription?: string,
+    consentAttested = false,
+    speakerName?: string
   ): Promise<VoiceCreateResponse> {
     const response = await this.client.post<VoiceCreateResponse>(
       '/api/v1/audio-tools/isolate-speakers/create-voice',
@@ -903,6 +912,8 @@ class ApiClient {
         clip_id: clipId,
         voice_name: voiceName,
         voice_description: voiceDescription || null,
+        consent_attested: consentAttested,
+        speaker_name: speakerName || voiceName,
       }
     );
     return response.data;

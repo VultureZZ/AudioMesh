@@ -5,28 +5,25 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 
 from .config import config
+from .db import engine, init_db
 from .idle_memory import idle_memory_watchdog
 from .middleware.auth import APIKeyAuthMiddleware
 from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
-from .routes import jobs, music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
+from .observability import RequestContextMiddleware, configure_logging, metrics_payload
+from .routes import auth, jobs, music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
 from .routers import audio_tools
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-    stream=sys.stdout,
-)
+configure_logging()
 
 logging.getLogger("audiomesh").setLevel(logging.INFO)
 logging.getLogger("uvicorn").setLevel(logging.INFO)
@@ -98,6 +95,7 @@ app = FastAPI(
 )
 
 # Starlette runs the last-added middleware first.
+app.add_middleware(RequestContextMiddleware)
 app.add_middleware(IdleActivityMiddleware)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(APIKeyAuthMiddleware)
@@ -121,15 +119,39 @@ app.include_router(audio_tools.router)
 app.include_router(production_ui.router)
 app.include_router(jobs.router)
 app.include_router(jobs.storage_router)
+app.include_router(auth.router)
+app.include_router(auth.consent_router)
 
 
 @app.get("/health")
+@app.get("/health/live")
 async def health_check():
     return {
         "status": "healthy",
         "service": "AudioMesh API",
         "version": "1.0.0",
     }
+
+
+@app.get("/health/ready")
+async def readiness_check():
+    import os
+
+    init_db()
+    with engine.connect() as connection:
+        connection.exec_driver_sql("SELECT 1")
+    redis_status = "skipped"
+    if os.getenv("REDIS_URL"):
+        from .queue import current_queue
+
+        current_queue().ping()
+        redis_status = "ok"
+    return {"status": "ready", "database": "ok", "redis": redis_status}
+
+
+@app.get("/metrics")
+async def metrics():
+    return PlainTextResponse(metrics_payload(), media_type="text/plain")
 
 
 @app.get("/")

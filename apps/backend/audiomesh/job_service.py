@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Optional
 
-from .db import JobRecord, SessionLocal, init_db, utcnow
+from .db import JobRecord, utcnow
 from .object_store import object_store
 from .queue import current_queue, retry_or_dead_letter
 
@@ -16,15 +16,18 @@ def create_job(
     job_type: str,
     payload: dict[str, Any],
     idempotency_key: Optional[str] = None,
+    tenant_id: str = "default",
 ) -> JobRecord:
     if job_type not in JOB_TYPES:
         raise ValueError(f"Unsupported job type: {job_type}")
-    init_db()
-    with SessionLocal() as session:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         if idempotency_key:
             existing = (
                 session.query(JobRecord)
-                .filter(JobRecord.idempotency_key == idempotency_key)
+                .filter(JobRecord.idempotency_key == idempotency_key, JobRecord.tenant_id == tenant_id)
                 .one_or_none()
             )
             if existing:
@@ -33,6 +36,7 @@ def create_job(
         job = JobRecord(
             id=str(uuid.uuid4()),
             job_type=job_type,
+            tenant_id=tenant_id,
             status="queued",
             idempotency_key=idempotency_key,
             payload=payload,
@@ -47,19 +51,25 @@ def create_job(
         return job
 
 
-def get_job(job_id: str) -> Optional[JobRecord]:
-    init_db()
-    with SessionLocal() as session:
+def get_job(job_id: str, tenant_id: Optional[str] = None) -> Optional[JobRecord]:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         job = session.get(JobRecord, job_id)
         if job is None:
+            return None
+        if tenant_id is not None and job.tenant_id != tenant_id:
             return None
         session.expunge(job)
         return job
 
 
 def update_job(job_id: str, **fields: Any) -> None:
-    init_db()
-    with SessionLocal() as session:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         job = session.get(JobRecord, job_id)
         if job is None:
             return
@@ -84,7 +94,9 @@ def process_next(job_type: str) -> Optional[str]:
     attempts = job.attempts + 1
     update_job(job_id, status="running", stage="running", attempts=attempts, progress=10)
     try:
-        result = _run_job(job_type, job.payload or {})
+        payload = dict(job.payload or {})
+        payload["_tenant_id"] = job.tenant_id
+        result = _run_job(job_type, payload)
         latest = get_job(job_id)
         if latest is not None and latest.status == "cancelled":
             current_queue().ack(job_type, job_id)
@@ -139,7 +151,7 @@ def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     import os
 
     if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") == "1":
-        key = f"jobs/{job_type}/{uuid.uuid4()}.txt"
+        key = f"{(payload or {}).get('_tenant_id', 'default')}/jobs/{job_type}/{uuid.uuid4()}.txt"
         object_store.put_bytes(key, b"mock-output", "text/plain")
         return {"object_key": key, "download_url": object_store.presign_get(key), "mocked": True}
 
@@ -155,7 +167,7 @@ def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
             language=payload.get("language", "en"),
         )
         data = output_path.read_bytes()
-        key = f"tts/{output_path.name}"
+        key = f"{payload.get('_tenant_id', 'default')}/tts/{output_path.name}"
         object_store.put_bytes(key, data, "audio/wav")
         return {"object_key": key, "download_url": object_store.presign_get(key)}
 

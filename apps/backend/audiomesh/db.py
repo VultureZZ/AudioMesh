@@ -6,7 +6,7 @@ import os
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from sqlalchemy import JSON, DateTime, Integer, String, Text, create_engine
+from sqlalchemy import JSON, DateTime, Integer, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -24,7 +24,9 @@ class JobRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     job_type: Mapped[str] = mapped_column(String(32), index=True)
     status: Mapped[str] = mapped_column(String(32), index=True, default="queued")
-    idempotency_key: Mapped[Optional[str]] = mapped_column(String(128), unique=True, nullable=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), index=True, default="default")
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    __table_args__ = (UniqueConstraint("tenant_id", "idempotency_key", name="uq_jobs_tenant_idempotency"),)
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     result: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -67,7 +69,10 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, futu
 
 def init_db(url: Optional[str] = None) -> None:
     global engine, SessionLocal
-    if url:
-        engine = make_engine(url)
-        SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    # Import auth models so metadata includes hashed keys, sessions, and consent.
+    from . import auth_store  # noqa: F401
+
+    resolved = url or database_url()
+    engine = make_engine(resolved)
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
     Base.metadata.create_all(engine)

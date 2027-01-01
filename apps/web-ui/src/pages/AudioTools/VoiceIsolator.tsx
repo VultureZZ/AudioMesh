@@ -96,6 +96,8 @@ export function VoiceIsolatorPage() {
   const [modalClip, setModalClip] = useState<SpeakerIsolationClipItem | null>(null);
   const [modalSpeakerLabel, setModalSpeakerLabel] = useState('');
   const [voiceName, setVoiceName] = useState('');
+  const [consentAttested, setConsentAttested] = useState(false);
+  const [speakerName, setSpeakerName] = useState('');
   const [voiceDescription, setVoiceDescription] = useState('');
   const [creatingVoice, setCreatingVoice] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -199,10 +201,21 @@ export function VoiceIsolatorPage() {
       setModalError(nv.error || 'Invalid name');
       return;
     }
+    if (!consentAttested || !speakerName.trim()) {
+      setModalError('Speaker consent and speaker name are required before cloning.');
+      return;
+    }
     setCreatingVoice(true);
     setModalError(null);
     try {
-      const res = await createVoiceFromClip(jobId, modalClip.clip_id, voiceName.trim(), voiceDescription.trim() || undefined);
+      const res = await createVoiceFromClip(
+        jobId,
+        modalClip.clip_id,
+        voiceName.trim(),
+        voiceDescription.trim() || undefined,
+        consentAttested,
+        speakerName.trim()
+      );
       if (res.voice) {
         pushToast('success', `Voice "${res.voice.name}" was created.`);
       } else {
@@ -409,6 +422,25 @@ export function VoiceIsolatorPage() {
                   className="mt-1"
                   autoComplete="off"
                 />
+              </label>
+              <label className="block text-sm font-medium text-gray-700">
+                Speaker name
+                <Input
+                  value={speakerName}
+                  onChange={(e) => setSpeakerName(e.target.value)}
+                  placeholder="Name of the speaker in this clip"
+                  className="mt-1"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={consentAttested}
+                  onChange={(e) => setConsentAttested(e.target.checked)}
+                  className="mt-1"
+                />
+                <span>I confirm the speaker consented to this voice clone.</span>
               </label>
               <label className="block text-sm font-medium text-gray-700">
                 Description (optional)

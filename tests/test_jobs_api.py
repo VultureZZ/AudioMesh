@@ -66,7 +66,7 @@ def test_presign_rejects_path_traversal(client: TestClient) -> None:
 def test_local_download_route_serves_stored_object(client: TestClient) -> None:
     from audiomesh.object_store import object_store
 
-    object_store.put_bytes("voices/a.wav", b"abc")
+    object_store.put_bytes("default/voices/a.wav", b"abc")
     response = client.get("/api/v1/storage/local/voices/a.wav")
     assert response.status_code == 200
     assert response.content == b"abc"
@@ -103,7 +103,7 @@ def test_idempotency_is_unique_per_tenant(client: TestClient) -> None:
         for index in JobRecord.__table__.indexes
         if index.unique
     }
-    assert ("idempotency_key",) in unique_columns or ("idempotency_key",) in unique_indexes or JobRecord.__table__.c.idempotency_key.unique
+    assert ("tenant_id", "idempotency_key") in unique_columns or ("tenant_id", "idempotency_key") in unique_indexes
 
 
 def test_health_stays_responsive_while_inline_worker_polls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
