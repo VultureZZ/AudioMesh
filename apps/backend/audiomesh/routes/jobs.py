@@ -6,12 +6,12 @@ import asyncio
 import json
 from typing import Any, Optional
 
-from fastapi import APIRouter, Header, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from ..job_service import JOB_TYPES, create_job, get_job, process_next
-from ..object_store import object_store
+from ..job_service import JOB_TYPES, create_job, get_job
+from .. import object_store as object_store_module
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
 
@@ -78,10 +78,18 @@ async def job_events(job_id: str) -> StreamingResponse:
     return StreamingResponse(stream(), media_type="text/event-stream")
 
 
-@router.post("/{job_type}/drain")
-async def drain_one(job_type: str) -> dict[str, Optional[str]]:
-    """Process one queued job. Used by workers and tests."""
-    return {"job_id": process_next(job_type)}
+@router.post("/{job_id}/cancel", response_model=JobResponse)
+async def cancel_job(job_id: str) -> JobResponse:
+    from ..job_service import update_job
+
+    job = get_job(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.status in {"succeeded", "failed", "cancelled"}:
+        return _to_response(job)
+    update_job(job_id, status="cancelled", stage="cancelled")
+    cancelled = get_job(job_id)
+    return _to_response(cancelled)
 
 
 storage_router = APIRouter(prefix="/api/v1/storage", tags=["storage"])
@@ -94,9 +102,36 @@ class PresignRequest(BaseModel):
 
 @storage_router.post("/presign-upload")
 async def presign_upload(body: PresignRequest) -> dict[str, str]:
-    return {"url": object_store.presign_put(body.key, body.expires_seconds), "key": body.key}
+    try:
+        return {"url": object_store_module.object_store.presign_put(body.key, body.expires_seconds), "key": body.key}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @storage_router.post("/presign-download")
 async def presign_download(body: PresignRequest) -> dict[str, str]:
-    return {"url": object_store.presign_get(body.key, body.expires_seconds), "key": body.key}
+    try:
+        return {"url": object_store_module.object_store.presign_get(body.key, body.expires_seconds), "key": body.key}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@storage_router.get("/local/{key:path}")
+async def download_local_object(key: str) -> Response:
+    try:
+        data = object_store_module.object_store.get_bytes(key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Object not found") from exc
+    return Response(content=data, media_type="application/octet-stream")
+
+
+@storage_router.put("/local/{key:path}")
+async def upload_local_object(key: str, request: Request) -> dict[str, str]:
+    body = await request.body()
+    try:
+        object_store_module.object_store.put_bytes(key, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"key": key}

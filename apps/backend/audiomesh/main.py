@@ -36,6 +36,22 @@ logging.getLogger("pipeline.structured").setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+async def _job_worker_loop() -> None:
+    import os
+
+    if os.getenv("AUDIOMESH_INLINE_WORKER", "1") != "1":
+        return
+    from .job_service import JOB_TYPES, process_next
+
+    while True:
+        ran = False
+        for job_type in JOB_TYPES:
+            if process_next(job_type):
+                ran = True
+        if not ran:
+            await asyncio.sleep(0.2)
+
+
 async def _transcript_cleanup_loop() -> None:
     while True:
         try:
@@ -51,6 +67,7 @@ async def _transcript_cleanup_loop() -> None:
 async def lifespan(app: FastAPI):
     logger.info("AudioMesh API starting (TTS backend: %s)", config.TTS_BACKEND)
     app.state.transcript_cleanup_task = asyncio.create_task(_transcript_cleanup_loop())
+    app.state.job_worker_task = asyncio.create_task(_job_worker_loop())
     if getattr(config, "IDLE_MEMORY_PURGE_SECONDS", 0) > 0:
         app.state.idle_memory_task = asyncio.create_task(idle_memory_watchdog())
     else:
@@ -65,6 +82,9 @@ async def lifespan(app: FastAPI):
         idle_task = getattr(app.state, "idle_memory_task", None)
         if idle_task:
             idle_task.cancel()
+        worker_task = getattr(app.state, "job_worker_task", None)
+        if worker_task:
+            worker_task.cancel()
 
 
 app = FastAPI(

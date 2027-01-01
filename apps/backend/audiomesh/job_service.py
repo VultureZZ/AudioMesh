@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from .db import JobRecord, SessionLocal, init_db, utcnow
 from .object_store import object_store
-from .queue import QUEUE, retry_or_dead_letter
+from .queue import current_queue, retry_or_dead_letter
 
 JOB_TYPES = {"tts", "music", "asr", "podcast-mix"}
 
@@ -42,7 +42,7 @@ def create_job(
         session.add(job)
         session.commit()
         session.refresh(job)
-        QUEUE.enqueue(job_type, job.id, payload)
+        current_queue().enqueue(job_type, job.id, payload)
         session.expunge(job)
         return job
 
@@ -71,7 +71,7 @@ def update_job(job_id: str, **fields: Any) -> None:
 
 def process_next(job_type: str) -> Optional[str]:
     """Claim and run one job. Inference is mocked unless AUDIOMESH_MOCK_INFERENCE=0."""
-    job_id = QUEUE.dequeue(job_type)
+    job_id = current_queue().dequeue(job_type)
     if not job_id:
         return None
     job = get_job(job_id)
@@ -89,6 +89,7 @@ def process_next(job_type: str) -> Optional[str]:
             result=result,
             error=None,
         )
+        current_queue().ack(job_type, job_id)
     except Exception as exc:
         next_status = retry_or_dead_letter(job_type, job_id, job.payload or {}, attempts)
         update_job(job_id, status=next_status, error=str(exc), stage="retry" if next_status == "queued" else "failed")
@@ -98,7 +99,7 @@ def process_next(job_type: str) -> Optional[str]:
 def _run_job(job_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     import os
 
-    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "1") != "0":
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") == "1":
         key = f"jobs/{job_type}/{uuid.uuid4()}.txt"
         object_store.put_bytes(key, b"mock-output", "text/plain")
         return {"object_key": key, "download_url": object_store.presign_get(key), "mocked": True}
