@@ -224,11 +224,7 @@ async def _create_voice_from_clips_impl(
                 )
             total_selected_seconds += clip_duration
             if total_selected_seconds > max_total_selected_seconds:
-                detail = (
-                    "For Qwen3-TTS, total selected clip duration must be at most 60 seconds."
-                    if is_qwen3
-                    else f"Total selected clip duration exceeds {max_total_selected_seconds:.0f}s"
-                )
+                detail = "For Qwen3-TTS, total selected clip duration must be at most 60 seconds."
                 raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
             parsed_ranges.append((start_seconds, end_seconds))
 
@@ -589,11 +585,7 @@ async def _create_voice_from_audio_clips_deprecated(
 
             total_selected_seconds += clip_duration
             if total_selected_seconds > max_total_selected_seconds:
-                detail = (
-                    "For Qwen3-TTS, total selected clip duration must be at most 60 seconds."
-                    if is_qwen3
-                    else f"Total selected clip duration exceeds {max_total_selected_seconds:.0f}s"
-                )
+                detail = "For Qwen3-TTS, total selected clip duration must be at most 60 seconds."
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=detail,
