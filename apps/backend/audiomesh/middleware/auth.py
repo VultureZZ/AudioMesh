@@ -4,6 +4,7 @@ API key and session authentication middleware.
 Accepts ``X-API-Key`` (legacy env key or hashed tenant key) or an HttpOnly
 ``audiomesh_session`` cookie. Query-string keys are rejected.
 """
+import hmac
 from typing import Callable, Optional
 
 from fastapi import Request, status
@@ -35,10 +36,17 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
         api_key: Optional[str] = request.headers.get("X-API-Key")
         session_id = request.cookies.get("audiomesh_session")
         issued = lookup_api_key(api_key)
-        legacy_ok = config.validate_api_key(api_key)
+        legacy_ok = bool(config.requires_api_key and config.validate_api_key(api_key))
         session_ok = session_is_valid(session_id)
-        authorized = legacy_ok or issued is not None or session_ok
-        request.state.is_admin = bool(legacy_ok or session_ok)
+        bootstrap = request.headers.get("X-Admin-Token")
+        bootstrap_ok = bool(
+            bootstrap
+            and config.API_KEY
+            and len(bootstrap) == len(config.API_KEY)
+            and hmac.compare_digest(bootstrap, config.API_KEY)
+        )
+        authorized = legacy_ok or issued is not None or session_ok or bootstrap_ok or not config.requires_api_key
+        request.state.is_admin = bool(legacy_ok or session_ok or bootstrap_ok)
         request.state.tenant_id = issued.tenant_id if issued is not None else "default"
         if config.requires_api_key and not authorized:
             return JSONResponse(

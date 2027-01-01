@@ -71,11 +71,33 @@ async def read_job(job_id: str, request: Request) -> JobResponse:
     return _to_response(job)
 
 
+def _tenant_scope(request: Request) -> Optional[str]:
+    if getattr(request.state, "is_admin", False):
+        return None
+    return getattr(request.state, "tenant_id", "default")
+
+
+def _scoped_object_key(request: Request, key: str) -> str:
+    tenant_id = getattr(request.state, "tenant_id", "default")
+    if getattr(request.state, "is_admin", False):
+        return key
+    prefix = f"{tenant_id}/"
+    if key.startswith(prefix):
+        return key
+    if "/" in key and key.split("/", 1)[0] not in {"", tenant_id} and key.split("/", 1)[0].startswith("tenant-"):
+        raise HTTPException(status_code=404, detail="Object not found")
+    return prefix + key.lstrip("/")
+
+
 @router.get("/{job_id}/events")
-async def job_events(job_id: str) -> StreamingResponse:
+async def job_events(job_id: str, request: Request) -> StreamingResponse:
+    tenant_id = _tenant_scope(request)
+    if get_job(job_id, tenant_id=tenant_id) is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
     async def stream():
         while True:
-            job = get_job(job_id)
+            job = get_job(job_id, tenant_id=tenant_id)
             if job is None:
                 yield f"data: {json.dumps({'error': 'not_found'})}\n\n"
                 return
@@ -88,7 +110,9 @@ async def job_events(job_id: str) -> StreamingResponse:
 
 
 @router.post("/{job_id}/cancel", response_model=JobResponse)
-async def cancel_job(job_id: str) -> JobResponse:
+async def cancel_job(job_id: str, request: Request) -> JobResponse:
+    if get_job(job_id, tenant_id=_tenant_scope(request)) is None:
+        raise HTTPException(status_code=404, detail="Job not found")
     job = cancel_queued_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
@@ -104,23 +128,26 @@ class PresignRequest(BaseModel):
 
 
 @storage_router.post("/presign-upload")
-async def presign_upload(body: PresignRequest) -> dict[str, str]:
+async def presign_upload(body: PresignRequest, request: Request) -> dict[str, str]:
+    key = _scoped_object_key(request, body.key)
     try:
-        return {"url": object_store_module.object_store.presign_put(body.key, body.expires_seconds), "key": body.key}
+        return {"url": object_store_module.object_store.presign_put(key, body.expires_seconds), "key": key}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @storage_router.post("/presign-download")
-async def presign_download(body: PresignRequest) -> dict[str, str]:
+async def presign_download(body: PresignRequest, request: Request) -> dict[str, str]:
+    key = _scoped_object_key(request, body.key)
     try:
-        return {"url": object_store_module.object_store.presign_get(body.key, body.expires_seconds), "key": body.key}
+        return {"url": object_store_module.object_store.presign_get(key, body.expires_seconds), "key": key}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @storage_router.get("/local/{key:path}")
-async def download_local_object(key: str) -> Response:
+async def download_local_object(key: str, request: Request) -> Response:
+    key = _scoped_object_key(request, key)
     try:
         data = object_store_module.object_store.get_bytes(key)
     except ValueError as exc:
@@ -132,6 +159,7 @@ async def download_local_object(key: str) -> Response:
 
 @storage_router.put("/local/{key:path}")
 async def upload_local_object(key: str, request: Request) -> dict[str, str]:
+    key = _scoped_object_key(request, key)
     body = await request.body()
     try:
         object_store_module.object_store.put_bytes(key, body)

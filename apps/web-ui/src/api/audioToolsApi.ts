@@ -66,7 +66,16 @@ export function createVoiceFromClip(
   jobId: string,
   clipId: string,
   voiceName: string,
-  description?: string
+  description?: string,
+  consentAttested = false,
+  speakerName?: string
 ): Promise<VoiceCreateResponse> {
-  return apiClient.createVoiceFromIsolationClip(jobId, clipId, voiceName, description);
+  return apiClient.createVoiceFromIsolationClip(
+    jobId,
+    clipId,
+    voiceName,
+    description,
+    consentAttested,
+    speakerName
+  );
 }

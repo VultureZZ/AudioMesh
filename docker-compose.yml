@@ -11,6 +11,7 @@ services:
         required: false
     environment:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3001}
+      API_KEY: ${API_KEY:-change-me-admin-key}
       DATABASE_URL: postgresql+psycopg://app_user:app_password@postgres:5432/audiomesh
       REDIS_URL: redis://redis:6379/0
       S3_BUCKET: ${S3_BUCKET:-audiomesh}

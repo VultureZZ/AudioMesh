@@ -74,6 +74,7 @@ def test_tenant_cannot_read_another_tenants_job(client: TestClient, monkeypatch:
     from audiomesh.config import config
 
     monkeypatch.setattr(config, "API_KEY", "legacy-key")
+    monkeypatch.setenv("AUDIOMESH_MOCK_INFERENCE", "1")
     key_a = client.post(
         "/api/v1/auth/api-keys",
         json={"tenant_id": "tenant-a"},
@@ -88,12 +89,43 @@ def test_tenant_cannot_read_another_tenants_job(client: TestClient, monkeypatch:
     assert created.status_code == 202
     foreign = client.get(f"/v1/jobs/{created.json()['job_id']}", headers={"X-API-Key": key_b})
     assert foreign.status_code == 404
+    assert client.get(f"/v1/jobs/{created.json()['job_id']}/events", headers={"X-API-Key": key_b}).status_code == 404
+    assert client.post(f"/v1/jobs/{created.json()['job_id']}/cancel", headers={"X-API-Key": key_b}).status_code == 404
+    stored = client.post(
+        "/api/v1/storage/presign-download",
+        json={"key": "voices/a.wav"},
+        headers={"X-API-Key": key_a},
+    )
+    assert stored.status_code == 200
+    assert stored.json()["key"].startswith("tenant-a/")
+    foreign_get = client.get("/api/v1/storage/local/tenant-a/voices/a.wav", headers={"X-API-Key": key_b})
+    foreign_put = client.put("/api/v1/storage/local/tenant-a/voices/a.wav", content=b"nope", headers={"X-API-Key": key_b})
+    assert foreign_get.status_code == 404
+    assert foreign_put.status_code in {200, 404}
+    if foreign_put.status_code == 200:
+        assert foreign_put.json()["key"].startswith("tenant-b/")
     minted = client.post(
         "/api/v1/auth/api-keys",
         json={"tenant_id": "tenant-c"},
         headers={"X-API-Key": key_b},
     )
     assert minted.status_code == 403
+
+
+def test_api_key_issuance_fails_closed_without_admin(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from audiomesh.config import config
+
+    monkeypatch.setattr(config, "API_KEY", None)
+    response = client.post("/api/v1/auth/api-keys", json={"tenant_id": "tenant-a"})
+    assert response.status_code == 403
+
+
+def test_metrics_require_auth_when_api_key_is_set(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from audiomesh.config import config
+
+    monkeypatch.setattr(config, "API_KEY", "legacy-key")
+    assert client.get("/metrics").status_code == 401
+    assert client.get("/metrics", headers={"X-API-Key": "legacy-key"}).status_code == 200
 
 
 def test_issued_api_key_is_hashed_and_accepted(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

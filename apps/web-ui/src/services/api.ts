@@ -901,7 +901,9 @@ class ApiClient {
     jobId: string,
     clipId: string,
     voiceName: string,
-    voiceDescription?: string
+    voiceDescription?: string,
+    consentAttested = false,
+    speakerName?: string
   ): Promise<VoiceCreateResponse> {
     const response = await this.client.post<VoiceCreateResponse>(
       '/api/v1/audio-tools/isolate-speakers/create-voice',
@@ -910,8 +912,8 @@ class ApiClient {
         clip_id: clipId,
         voice_name: voiceName,
         voice_description: voiceDescription || null,
-        consent_attested: true,
-        speaker_name: voiceName,
+        consent_attested: consentAttested,
+        speaker_name: speakerName || voiceName,
       }
     );
     return response.data;
