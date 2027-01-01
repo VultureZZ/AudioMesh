@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-# Project root (for `app` package) and src (for `vibevoice.config`).
+# Project root (for `app` package) and src (for `audiomesh.config`).
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 for p in (PROJECT_ROOT, PROJECT_ROOT / "src"):
     s = str(p)
@@ -84,7 +84,6 @@ class TestProductionDirectorJson(unittest.TestCase):
         self.assertEqual(out.get("episode_id"), "e-unit-test")
 
     def test_extract_json_balanced_braces(self):
-        inner = {"episode_id": "x", "a": {"b": 1}}
         text = 'Noise before {"episode_id": "x", "a": {"b": 1}} trailing'
         out = extract_json_object_from_llm_text(text)
         self.assertIsNotNone(out)

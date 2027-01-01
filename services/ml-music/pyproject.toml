@@ -1,0 +1,15 @@
+[project]
+name = "audiomesh-ml-music"
+version = "0.1.0"
+description = "ACE-Step v1.5 GPU worker"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.104.0",
+  "uvicorn>=0.24.0",
+  "httpx>=0.25.0",
+  "torch>=2.8.0,<2.9.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

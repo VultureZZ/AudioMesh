@@ -1,0 +1,25 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Set ALLOWED_ORIGINS in .env}
+    volumes:
+      - audiomesh_data:/data
+    restart: unless-stopped
+
+  audio-mix:
+    build:
+      context: .
+      dockerfile: services/audio-mix/Dockerfile
+    restart: unless-stopped
+
+  web-ui:
+    build:
+      context: .
+      dockerfile: apps/web-ui/Dockerfile
+    restart: unless-stopped
+
+volumes:
+  audiomesh_data:

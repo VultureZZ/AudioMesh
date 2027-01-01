@@ -8,21 +8,21 @@ from pathlib import Path
 
 # Required structure
 REQUIRED_FILES = [
-    "src/vibevoice/__init__.py",
-    "src/vibevoice/config.py",
-    "src/vibevoice/main.py",
-    "src/vibevoice/middleware/__init__.py",
-    "src/vibevoice/middleware/auth.py",
-    "src/vibevoice/middleware/rate_limit.py",
-    "src/vibevoice/routes/__init__.py",
-    "src/vibevoice/routes/speech.py",
-    "src/vibevoice/routes/voices.py",
-    "src/vibevoice/services/__init__.py",
-    "src/vibevoice/services/voice_generator.py",
-    "src/vibevoice/services/voice_manager.py",
-    "src/vibevoice/models/__init__.py",
-    "src/vibevoice/models/schemas.py",
-    "src/vibevoice/models/voice_storage.py",
+    "apps/backend/audiomesh/__init__.py",
+    "apps/backend/audiomesh/config.py",
+    "apps/backend/audiomesh/main.py",
+    "apps/backend/audiomesh/middleware/__init__.py",
+    "apps/backend/audiomesh/middleware/auth.py",
+    "apps/backend/audiomesh/middleware/rate_limit.py",
+    "apps/backend/audiomesh/routes/__init__.py",
+    "apps/backend/audiomesh/routes/speech.py",
+    "apps/backend/audiomesh/routes/voices.py",
+    "apps/backend/audiomesh/services/__init__.py",
+    "apps/backend/audiomesh/services/voice_generator.py",
+    "apps/backend/audiomesh/services/voice_manager.py",
+    "apps/backend/audiomesh/models/__init__.py",
+    "apps/backend/audiomesh/models/schemas.py",
+    "apps/backend/audiomesh/models/voice_storage.py",
     "run_api.py",
     ".env.example",
 ]
@@ -54,7 +54,7 @@ if missing_files:
     for file_path in missing_files:
         print(f"  - {file_path}")
     print()
-    print("The src/ directory structure is missing.")
+    print("The apps/backend directory structure is missing.")
     print("You may need to:")
     print("  1. Pull the latest changes: git pull")
     print("  2. Or the files need to be committed and pushed from the development machine")

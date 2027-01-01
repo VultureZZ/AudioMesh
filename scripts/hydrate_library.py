@@ -186,7 +186,7 @@ def _pairs_needing_assets(library: AssetLibrary, target: int) -> List[Tuple[str,
 async def _run(args: argparse.Namespace) -> int:
     _apply_nice(args.nice)
 
-    from vibevoice.services.music_generator import music_generator
+    from audiomesh.services.music_generator import music_generator
 
     library = AssetLibrary(args.library_root)
     library.ensure_layout_dirs()

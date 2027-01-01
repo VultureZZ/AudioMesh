@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-# Ensure `src/` is on PYTHONPATH so `import vibevoice` works in tests.
+# Ensure `src/` is on PYTHONPATH so `import audiomesh` works in tests.
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 SRC_PATH = PROJECT_ROOT / "src"
 if str(SRC_PATH) not in sys.path:
@@ -13,7 +13,7 @@ if str(SRC_PATH) not in sys.path:
 class TestPodcastLibrary(unittest.TestCase):
     def setUp(self) -> None:
         # Import inside setUp so we can patch module globals per-test
-        from vibevoice.config import config
+        from audiomesh.config import config
 
         self._tmp = TemporaryDirectory()
         self.tmp_dir = Path(self._tmp.name)
@@ -24,14 +24,14 @@ class TestPodcastLibrary(unittest.TestCase):
         config.PODCASTS_DIR = self.podcasts_dir
 
         # Patch storage instance used by routes to point at temp file
-        from vibevoice.models.podcast_storage import PodcastStorage
-        from vibevoice.routes import podcasts as podcasts_routes
+        from audiomesh.models.podcast_storage import PodcastStorage
+        from audiomesh.routes import podcasts as podcasts_routes
 
         self.storage = PodcastStorage(storage_file=self.podcasts_dir / "podcast_metadata.json")
         podcasts_routes.podcast_storage = self.storage
 
         # Import app after patching route dependencies
-        from vibevoice.main import app
+        from audiomesh.main import app
         from fastapi.testclient import TestClient
 
         self.client = TestClient(app)

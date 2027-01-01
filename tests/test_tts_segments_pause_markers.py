@@ -12,10 +12,10 @@ for p in (PROJECT_ROOT, PROJECT_ROOT / "src"):
     if s not in sys.path:
         sys.path.insert(0, s)
 
-from vibevoice.services.ollama_client import _inject_speaker_handoff_pauses, ollama_client
-from vibevoice.services.podcast_pause_cues import PAUSE_MS_MAX, PAUSE_MS_MIN, redistribute_uniform_pause_markers
-from vibevoice.services.tts.segments import parse_transcript_into_segments, strip_inline_pause_markers
-from vibevoice.services.voice_generator import VoiceGenerator
+from audiomesh.services.ollama_client import _inject_speaker_handoff_pauses, ollama_client
+from audiomesh.services.podcast_pause_cues import PAUSE_MS_MAX, PAUSE_MS_MIN, redistribute_uniform_pause_markers
+from audiomesh.services.tts.segments import parse_transcript_into_segments, strip_inline_pause_markers
+from audiomesh.services.voice_generator import VoiceGenerator
 
 
 class TestStripInlinePauseMarkers(unittest.TestCase):
@@ -104,7 +104,7 @@ class TestCleanScriptInjection(unittest.TestCase):
 
 class TestVoiceDirectionMergePause(unittest.TestCase):
     def test_max_merges_with_parsed_pause(self) -> None:
-        from vibevoice.services.tts.segments import TranscriptSegment
+        from audiomesh.services.tts.segments import TranscriptSegment
 
         vg = VoiceGenerator.__new__(VoiceGenerator)  # type: ignore[misc]
         segs = [

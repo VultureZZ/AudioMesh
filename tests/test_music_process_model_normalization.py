@@ -14,7 +14,7 @@ for p in (PROJECT_ROOT, PROJECT_ROOT / "src"):
 
 class TestMusicProcessModelNormalization(unittest.TestCase):
     def test_hf_style_model_id_is_normalized(self) -> None:
-        from vibevoice.services.music_process import _normalize_dit_model_for_api_server
+        from audiomesh.services.music_process import _normalize_dit_model_for_api_server
 
         self.assertEqual(
             _normalize_dit_model_for_api_server("ACE-Step/acestep-v15-xl-sft"),
@@ -22,7 +22,7 @@ class TestMusicProcessModelNormalization(unittest.TestCase):
         )
 
     def test_bare_model_id_is_preserved(self) -> None:
-        from vibevoice.services.music_process import _normalize_dit_model_for_api_server
+        from audiomesh.services.music_process import _normalize_dit_model_for_api_server
 
         self.assertEqual(
             _normalize_dit_model_for_api_server("acestep-v15-turbo"),
@@ -30,7 +30,7 @@ class TestMusicProcessModelNormalization(unittest.TestCase):
         )
 
     def test_unknown_model_falls_back_to_turbo(self) -> None:
-        from vibevoice.services.music_process import _normalize_dit_model_for_api_server
+        from audiomesh.services.music_process import _normalize_dit_model_for_api_server
 
         self.assertEqual(
             _normalize_dit_model_for_api_server("not-a-real-model"),

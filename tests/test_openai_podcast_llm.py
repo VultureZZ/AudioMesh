@@ -4,12 +4,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from vibevoice.services import openai_text_client as otc
-from vibevoice.services.podcast_generator import podcast_generator
+from audiomesh.services import openai_text_client as otc
+from audiomesh.services.podcast_generator import podcast_generator
 
 
 def test_generate_script_from_article_openai_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibevoice.config import config
+    from audiomesh.config import config
 
     monkeypatch.setattr(config, "OPENAI_API_KEY", None)
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
@@ -25,7 +25,7 @@ def test_generate_script_from_article_openai_requires_api_key(monkeypatch: pytes
 
 
 def test_generate_script_segments_openai_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    from vibevoice.config import config
+    from audiomesh.config import config
 
     monkeypatch.setattr(config, "OPENAI_API_KEY", None)
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
@@ -91,10 +91,10 @@ def test_chat_message_content_includes_temperature_for_gpt4(mock_client_cls: obj
     assert kwargs["json"]["temperature"] == 0.7
 
 
-@patch("vibevoice.services.openai_text_client._chat_message_content")
+@patch("audiomesh.services.openai_text_client._chat_message_content")
 def test_generate_script_openai_returns_cleaned_script(mock_chat: object) -> None:
     mock_chat.return_value = "Speaker 1: Hello from the test."
-    from vibevoice.services.openai_text_client import generate_script_openai
+    from audiomesh.services.openai_text_client import generate_script_openai
 
     out = generate_script_openai(
         "Article text " * 50,
@@ -108,14 +108,14 @@ def test_generate_script_openai_returns_cleaned_script(mock_chat: object) -> Non
     mock_chat.assert_called_once()
 
 
-@patch("vibevoice.services.openai_text_client._chat_message_content")
+@patch("audiomesh.services.openai_text_client._chat_message_content")
 def test_generate_script_segments_openai_parses_json(mock_chat: object) -> None:
     mock_chat.return_value = """[
       {"segment_type": "intro_music", "start_time_hint": 0, "duration_hint": 5, "energy_level": "high"},
       {"segment_type": "dialogue", "speaker": "Speaker 1", "text": "Hi", "start_time_hint": 5, "duration_hint": 2, "energy_level": "medium"},
       {"segment_type": "outro_music", "start_time_hint": 10, "duration_hint": 8, "energy_level": "low"}
     ]"""
-    from vibevoice.services.openai_text_client import generate_script_segments_openai
+    from audiomesh.services.openai_text_client import generate_script_segments_openai
 
     segs = generate_script_segments_openai(
         "Speaker 1: Hi.",

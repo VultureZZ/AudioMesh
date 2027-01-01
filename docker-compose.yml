@@ -1,0 +1,65 @@
+services:
+  api:
+    container_name: audiomesh-api
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    ports:
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:${API_HOST_PORT:-8000}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3001}
+    networks:
+      - audiomesh-network
+    restart: unless-stopped
+
+  ml-tts:
+    build:
+      context: .
+      dockerfile: services/ml-tts/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  ml-music:
+    build:
+      context: .
+      dockerfile: services/ml-music/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  ml-asr:
+    build:
+      context: .
+      dockerfile: services/ml-asr/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  audio-mix:
+    build:
+      context: .
+      dockerfile: services/audio-mix/Dockerfile
+    networks:
+      - audiomesh-network
+    restart: unless-stopped
+
+  web-ui:
+    container_name: audiomesh-web-ui
+    build:
+      context: .
+      dockerfile: apps/web-ui/Dockerfile
+    ports:
+      - "${DOCKER_PUBLISH_IP:-127.0.0.1}:${WEB_UI_HOST_PORT:-3001}:80"
+    depends_on:
+      - api
+    networks:
+      - audiomesh-network
+    restart: unless-stopped
+
+networks:
+  audiomesh-network:
+    driver: bridge

@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
-from vibevoice.services.tts.qwen3_backend import resolve_qwen_pretrained_path
+from audiomesh.services.tts.qwen3_backend import resolve_qwen_pretrained_path
 
 
 def test_existing_local_model_dir_is_returned(tmp_path: Path):
@@ -18,7 +18,7 @@ def test_cached_hub_id_resolves_to_snapshot(tmp_path: Path):
     snapshot.mkdir(parents=True)
 
     with patch(
-        "vibevoice.services.tts.qwen3_backend._local_snapshot_for_repo",
+        "audiomesh.services.tts.qwen3_backend._local_snapshot_for_repo",
         return_value=str(snapshot),
     ) as mocked:
         resolved = resolve_qwen_pretrained_path("Qwen/Qwen3-TTS-12Hz-1.7B-Base")
@@ -29,7 +29,7 @@ def test_cached_hub_id_resolves_to_snapshot(tmp_path: Path):
 
 def test_missing_cache_keeps_hub_id():
     with patch(
-        "vibevoice.services.tts.qwen3_backend._local_snapshot_for_repo",
+        "audiomesh.services.tts.qwen3_backend._local_snapshot_for_repo",
         return_value=None,
     ):
         resolved = resolve_qwen_pretrained_path("Qwen/Qwen3-TTS-12Hz-1.7B-Base")

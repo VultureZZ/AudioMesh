@@ -1,0 +1,20 @@
+{
+  "name": "audiomesh",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AudioMesh monorepo: FastAPI control plane, web UI, shared types, docs, and ML workers",
+  "workspaces": [
+    "apps/web-ui",
+    "apps/docs-site",
+    "packages/shared"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

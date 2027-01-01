@@ -14,7 +14,7 @@ src_path = project_root / "src"
 if src_path.exists() and str(src_path) not in sys.path:
     sys.path.insert(0, str(src_path))
 
-from vibevoice.services.music_generator import music_generator
+from audiomesh.services.music_generator import music_generator
 
 
 class TestMusicGeneratorModes(unittest.TestCase):

@@ -1,0 +1,18 @@
+[project]
+name = "audiomesh-ml-asr"
+version = "0.1.0"
+description = "WhisperX / pyannote ASR worker"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.104.0",
+  "uvicorn>=0.24.0",
+  "whisperx>=3.8.0,<3.9.0",
+  "pyannote.audio>=4.0.0,<5.0.0",
+  "faster-whisper>=1.1.1",
+  "torch>=2.8.0,<2.9.0",
+  "torchaudio>=2.8.0,<2.9.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

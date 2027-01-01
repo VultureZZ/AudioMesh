@@ -1,0 +1,19 @@
+[project]
+name = "audiomesh-ml-tts"
+version = "0.1.0"
+description = "Qwen3-TTS GPU worker"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "fastapi>=0.104.0",
+  "uvicorn>=0.24.0",
+  "qwen-tts>=0.1.1",
+  "soundfile>=0.12.0",
+  "torch>=2.8.0,<2.9.0",
+  "transformers==4.57.3",
+  "accelerate==1.12.0",
+  "huggingface_hub>=0.34.0,<1.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

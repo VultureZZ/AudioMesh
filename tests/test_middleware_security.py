@@ -6,9 +6,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
-from vibevoice.config import config
-from vibevoice.middleware.auth import APIKeyAuthMiddleware
-from vibevoice.middleware.rate_limit import RateLimitMiddleware
+from audiomesh.config import config
+from audiomesh.middleware.auth import APIKeyAuthMiddleware
+from audiomesh.middleware.rate_limit import RateLimitMiddleware
 
 
 def _build_app() -> FastAPI:

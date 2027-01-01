@@ -11,7 +11,7 @@ for p in (PROJECT_ROOT, PROJECT_ROOT / "src"):
     if s not in sys.path:
         sys.path.insert(0, s)
 
-from vibevoice.services.ollama_client import normalize_podcast_speaker_labels
+from audiomesh.services.ollama_client import normalize_podcast_speaker_labels
 
 
 class TestNormalizePodcastSpeakerLabels(unittest.TestCase):

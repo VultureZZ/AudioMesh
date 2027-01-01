@@ -1,6 +1,6 @@
 """Unit tests for OpenAI model id filter (no FastAPI import)."""
 
-from vibevoice.services.openai_models_filter import openai_model_id_for_chat_completions
+from audiomesh.services.openai_models_filter import openai_model_id_for_chat_completions
 
 
 def test_accepts_chat_models() -> None:

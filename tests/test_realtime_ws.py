@@ -4,7 +4,7 @@ from pathlib import Path
 
 from starlette.websockets import WebSocketDisconnect
 
-# Ensure `src/` is on PYTHONPATH so `import vibevoice` works in tests.
+# Ensure `src/` is on PYTHONPATH so `import audiomesh` works in tests.
 PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 SRC_PATH = PROJECT_ROOT / "src"
 if str(SRC_PATH) not in sys.path:
@@ -13,18 +13,18 @@ if str(SRC_PATH) not in sys.path:
 
 class TestRealtimeWebSocketRemoved(unittest.TestCase):
     def setUp(self) -> None:
-        from vibevoice.config import config
+        from audiomesh.config import config
 
         self._previous_api_key = config.API_KEY
         config.API_KEY = "test-key"
 
-        from vibevoice.main import app
+        from audiomesh.main import app
         from fastapi.testclient import TestClient
 
         self.client = TestClient(app)
 
     def tearDown(self) -> None:
-        from vibevoice.config import config
+        from audiomesh.config import config
 
         config.API_KEY = self._previous_api_key
 

@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 import pytest
 
-from vibevoice.models.voice_storage import VoiceStorage
-from vibevoice.services.tts.qwen3_backend import resolve_speaker_to_qwen3_ref
-from vibevoice.services.voice_manager import VoiceManager
+from audiomesh.models.voice_storage import VoiceStorage
+from audiomesh.services.tts.qwen3_backend import resolve_speaker_to_qwen3_ref
+from audiomesh.services.voice_manager import VoiceManager
 
 
 def _write_silent_wav(path: Path, duration_ms: int = 200) -> None:
@@ -202,8 +202,8 @@ def test_isolated_manager_ignores_populated_decoy_folder(tmp_path: Path, monkeyp
     isolated.mkdir()
     (isolated / "voice_metadata.json").write_text("{not-json", encoding="utf-8")
 
-    from vibevoice.config import config
-    from vibevoice.models import voice_storage as voice_storage_module
+    from audiomesh.config import config
+    from audiomesh.models import voice_storage as voice_storage_module
 
     monkeypatch.setattr(config, "CUSTOM_VOICES_DIR", decoy)
     decoy_storage = VoiceStorage(decoy / "voice_metadata.json")
@@ -223,7 +223,7 @@ def test_isolated_manager_ignores_populated_decoy_folder(tmp_path: Path, monkeyp
 
 
 def test_legacy_backend_name_falls_back_to_qwen3():
-    from vibevoice.services import voice_generator as vg
+    from audiomesh.services import voice_generator as vg
 
     with patch.object(vg.config, "TTS_BACKEND", "vibevoice"):
         assert vg._resolved_tts_backend_name() == "qwen3"

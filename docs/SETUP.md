@@ -175,8 +175,9 @@ if torch.cuda.is_available():
 ### Test Import
 
 ```python
+import audiomesh
 import qwen_tts
-print("qwen-tts imported successfully")
+print("audiomesh and qwen-tts imported successfully")
 ```
 
 Qwen3-TTS weights download from Hugging Face on first use.
@@ -188,14 +189,14 @@ Qwen3-TTS weights download from Hugging Face on first use.
 
 ## Frontend (Web UI)
 
-The React + TypeScript web UI lives in `frontend/`.
+The React + TypeScript web UI lives in `apps/web-ui/`.
 
 - Quick start:
   - `cd frontend`
   - `npm install`
   - `cp .env.example .env` and set `VITE_API_URL` (default `http://localhost:8000`)
   - `npm run dev`
-- See [`frontend/README.md`](../frontend/README.md) for more details.
+- See [`apps/web-ui/README.md`](../apps/web-ui/README.md) for more details.
 
 ## Features: Podcast Library + Voice Profile from Audio
 
@@ -424,7 +425,7 @@ After successful setup:
    ```
 
 4. **Start developing:**
-   - Plan your API structure in `src/vibevoice/`
+   - Plan your API structure in `apps/backend/audiomesh/`
    - Design your web interface
    - Write additional tests
 
@@ -479,13 +480,14 @@ sudo systemctl restart audiomesh-web
 ```
 
 Notes:
-- The API defaults to `0.0.0.0:8000` (set `HOST` and `PORT` to change).
-- The UI defaults to `0.0.0.0:3001` (set `AUDIOMESH_WEB_HOST` and `AUDIOMESH_WEB_PORT` to change).
+- The API defaults to `127.0.0.1:8000` (set `HOST` and `PORT` to change).
+- The UI defaults to `127.0.0.1:3001` (set `VITE_DEV_HOST` and `VITE_DEV_PORT` to change).
+- Compose publishes API and UI ports on `127.0.0.1` unless `DOCKER_PUBLISH_IP` is set.
 
 ### Common issue: EACCES when rebuilding the frontend
 
-If you previously installed with `sudo` and the installer built the UI as root, `frontend/dist/` may be owned by root, causing errors like:
-- `EACCES: permission denied, unlink ... frontend/dist/...`
+If you previously installed with `sudo` and the installer built the UI as root, `apps/web-ui/dist/` may be owned by root, causing errors like:
+- `EACCES: permission denied, unlink ... apps/web-ui/dist/...`
 
 Fix by changing ownership of the frontend build output back to your user (or removing it), then rebuild.
 
