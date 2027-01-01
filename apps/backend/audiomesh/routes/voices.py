@@ -12,7 +12,6 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, s
 from fastapi.responses import FileResponse, JSONResponse
 
 from ..auth_store import record_consent
-from ..config import config
 from ..models.schemas import (
     AudioValidationFeedback,
     ErrorResponse,
