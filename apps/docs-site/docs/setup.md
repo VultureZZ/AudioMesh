@@ -480,8 +480,9 @@ sudo systemctl restart audiomesh-web
 ```
 
 Notes:
-- The API defaults to `0.0.0.0:8000` (set `HOST` and `PORT` to change).
-- The UI defaults to `0.0.0.0:3001` (set `AUDIOMESH_WEB_HOST` and `AUDIOMESH_WEB_PORT` to change).
+- The API defaults to `127.0.0.1:8000` (set `HOST` and `PORT` to change).
+- The UI defaults to `127.0.0.1:3001` (set `VITE_DEV_HOST` and `VITE_DEV_PORT` to change).
+- Compose publishes API and UI ports on `127.0.0.1` unless `DOCKER_PUBLISH_IP` is set.
 
 ### Common issue: EACCES when rebuilding the frontend
 

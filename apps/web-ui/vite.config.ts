@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // config-time behavior too.
   const get = (key: string): string | undefined => env[key] ?? process.env[key];
 
-  const host = get('VITE_DEV_HOST') || '0.0.0.0';
+  const host = get('VITE_DEV_HOST') || '127.0.0.1';
   const port = Number(get('VITE_DEV_PORT') || '3001');
   const apiProxyTarget = get('VITE_API_PROXY_TARGET') || 'http://localhost:8000';
 
@@ -50,6 +50,14 @@ export default defineConfig(({ mode }) => {
       ...(allowedHosts !== undefined ? { allowedHosts } : {}),
       proxy: {
         '/api': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+        },
+        '/v1': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+        },
+        '/health': {
           target: apiProxyTarget,
           changeOrigin: true,
         },

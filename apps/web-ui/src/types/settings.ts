@@ -23,7 +23,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  apiEndpoint: import.meta.env.VITE_API_URL || 'http://localhost:8000',
+  apiEndpoint: import.meta.env.VITE_API_URL || '',
   apiKey: '',
   defaultLanguage: 'en',
   defaultOutputFormat: 'wav',

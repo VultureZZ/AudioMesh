@@ -334,7 +334,7 @@ export function SettingsPage() {
               value={apiEndpoint}
               onChange={(e) => setApiEndpoint(e.target.value)}
               error={endpointValidation.error}
-              placeholder="http://localhost:8000"
+              placeholder="Leave empty to use this site's origin"
               required
             />
 

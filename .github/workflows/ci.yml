@@ -52,6 +52,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npm run build
+      - name: Built bundle must not hardcode the local API URL
+        run: |
+          if grep -R "localhost:8000" dist; then
+            echo "Built web UI still contains localhost:8000"
+            exit 1
+          fi
 
   shared:
     runs-on: ubuntu-latest
