@@ -6,6 +6,10 @@ This document describes the REST API exposed by the AudioMesh FastAPI backend.
 - **API version prefix**: `/api/v1`
 - **Interactive OpenAPI**: `http://localhost:8000/docs` (no auth / no rate-limit)
 
+## ChatGPT MCP
+
+See [ChatGPT MCP](./chatgpt-mcp.md) for the `/mcp` endpoint, OAuth 2.1 login, and signed audio downloads.
+
 ## Authentication
 
 API key auth is controlled by the `API_KEY` environment variable:

@@ -13,7 +13,8 @@ from starlette.responses import JSONResponse, Response
 
 from ..config import config
 
-_SKIP_PATHS = frozenset({"/", "/health", "/docs", "/openapi.json", "/redoc"})
+_SKIP_PATHS = frozenset({"/", "/health", "/docs", "/openapi.json", "/redoc", "/mcp", "/openai/actions/openapi.json"})
+_SKIP_PREFIXES = ("/.well-known/", "/oauth/", "/public/audio/")
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -42,7 +43,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return True, self.requests_per_minute, remaining
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        if request.method == "OPTIONS" or request.url.path in _SKIP_PATHS:
+        path = request.url.path
+        if request.method == "OPTIONS" or path in _SKIP_PATHS or path.startswith(_SKIP_PREFIXES):
             return await call_next(request)
 
         api_key = getattr(request.state, "api_key", "anonymous")

@@ -18,7 +18,25 @@ from .middleware.auth import APIKeyAuthMiddleware
 from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
 from .observability import RequestContextMiddleware, configure_logging, metrics_payload
-from .routes import auth, jobs, music, nice_to_have, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
+from .routes import (
+    auth,
+    chatgpt_admin,
+    jobs,
+    mcp,
+    music,
+    nice_to_have,
+    oauth,
+    openai_actions,
+    podcast,
+    podcasts,
+    production_ui,
+    public_audio,
+    settings,
+    speech,
+    transcripts,
+    voice_profiles,
+    voices,
+)
 from .routers import audio_tools
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
@@ -122,6 +140,11 @@ app.include_router(jobs.router)
 app.include_router(jobs.storage_router)
 app.include_router(auth.router)
 app.include_router(auth.consent_router)
+app.include_router(oauth.router)
+app.include_router(mcp.router)
+app.include_router(public_audio.router)
+app.include_router(openai_actions.router)
+app.include_router(chatgpt_admin.router)
 
 
 @app.get("/health")

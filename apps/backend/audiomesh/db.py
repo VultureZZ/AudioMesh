@@ -71,6 +71,7 @@ def init_db(url: Optional[str] = None) -> None:
     global engine, SessionLocal
     # Import auth models so metadata includes hashed keys, sessions, and consent.
     from . import auth_store  # noqa: F401
+    from . import oauth_store  # noqa: F401
 
     resolved = url or database_url()
     engine = make_engine(resolved)
