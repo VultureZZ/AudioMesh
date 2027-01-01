@@ -21,13 +21,23 @@ def _load_json(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def migrate() -> None:
-    init_db()
+def migrate(dry_run: bool = False) -> None:
     voices_doc = _load_json(ROOT / "custom_voices" / "voice_metadata.json")
     voices = voices_doc.get("voices", {})
     profiles = voices_doc.get("profiles", {})
     podcasts_doc = _load_json(ROOT / "podcasts" / "podcast_metadata.json")
     podcasts = podcasts_doc.get("podcasts", podcasts_doc)
+    voice_count = len(voices) if isinstance(voices, dict) else 0
+    if isinstance(podcasts, dict):
+        podcast_count = len(podcasts)
+    elif isinstance(podcasts, list):
+        podcast_count = len(podcasts)
+    else:
+        podcast_count = 0
+    if dry_run:
+        print(f"Dry run: would migrate {voice_count} voices and {podcast_count} podcasts")
+        return
+    init_db()
     with db.SessionLocal() as session:
         if isinstance(voices, dict):
             for voice_id, payload in voices.items():
@@ -64,4 +74,9 @@ def migrate() -> None:
 
 
 if __name__ == "__main__":
-    migrate()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Copy JSON metadata into SQL tables.")
+    parser.add_argument("--dry-run", action="store_true", help="Report counts without writing SQL rows")
+    args = parser.parse_args()
+    migrate(dry_run=args.dry_run)
