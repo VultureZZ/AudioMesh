@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from audiomesh.webhooks import sign_payload
+from audiomesh.webhooks import encode_payload, sign_payload, validate_webhook_url, verify_signature
 
 
 def test_kokoro_preset_generation(tmp_path: Path, monkeypatch) -> None:
@@ -25,6 +27,7 @@ def test_kokoro_preset_generation(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_streaming_tts_returns_audio_bytes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("AUDIOMESH_MOCK_INFERENCE", "1")
     from audiomesh.config import config
     from audiomesh.main import app
 
@@ -35,9 +38,17 @@ def test_streaming_tts_returns_audio_bytes(tmp_path: Path, monkeypatch) -> None:
     assert response.content[:4] == b"RIFF"
 
 
-def test_webhook_signature_is_stable() -> None:
-    payload = {"job_id": "1", "status": "succeeded"}
-    first = sign_payload(payload, "secret")
-    second = sign_payload(payload, "secret")
-    assert first == second
-    assert first != sign_payload(payload, "other")
+def test_webhook_signature_covers_timestamped_body() -> None:
+    body = encode_payload({"job_id": "1", "status": "succeeded"})
+    timestamp = str(int(time.time()))
+    signature = sign_payload(body, "secret", timestamp)
+    assert verify_signature(body, "secret", timestamp, signature)
+    assert not verify_signature(body, "other", timestamp, signature)
+    assert not verify_signature(body + b" ", "secret", timestamp, signature)
+
+
+def test_webhook_rejects_metadata_and_private_urls() -> None:
+    with pytest.raises(ValueError):
+        validate_webhook_url("http://169.254.169.254/latest/meta-data/")
+    with pytest.raises(ValueError):
+        validate_webhook_url("https://127.0.0.1/hook")

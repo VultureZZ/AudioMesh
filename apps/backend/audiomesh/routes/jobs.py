@@ -57,6 +57,14 @@ async def submit_job(
             status_code=503,
             detail=f"No capable worker is available for live {job_type} jobs",
         )
+    webhook_url = body.payload.get("webhook_url")
+    if webhook_url:
+        from ..webhooks import validate_webhook_url
+
+        try:
+            validate_webhook_url(str(webhook_url))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     tenant_id = getattr(request.state, "tenant_id", "default")
     job = create_job(job_type, body.payload, idempotency_key=idempotency_key, tenant_id=tenant_id)
     return _to_response(job)

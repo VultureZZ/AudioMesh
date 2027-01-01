@@ -13,7 +13,7 @@ KOKORO_PRESET_VOICES = ("af_heart", "af_bella", "am_adam", "am_michael")
 
 
 def kokoro_available() -> bool:
-    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "1") != "0":
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") == "1":
         return True
     try:
         import kokoro  # noqa: F401
@@ -29,7 +29,7 @@ def synthesize_kokoro_preview(text: str, voice: str, output_path: Path) -> Path:
     When Kokoro is not installed, write a quiet tone so API and CI paths stay testable.
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "1") == "0":
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") == "0":
         try:
             from kokoro import KPipeline
 

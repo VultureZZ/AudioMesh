@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -29,7 +30,7 @@ async def list_kokoro_voices() -> dict[str, list[str]]:
 async def generate_kokoro(body: KokoroRequest) -> dict[str, str]:
     if body.voice not in KOKORO_PRESET_VOICES:
         raise HTTPException(status_code=400, detail="Unknown Kokoro preset voice")
-    output = Path(config.OUTPUT_DIR) / f"kokoro-{body.voice}.wav"
+    output = Path(config.OUTPUT_DIR) / f"kokoro-{body.voice}-{uuid.uuid4().hex}.wav"
     await asyncio.to_thread(synthesize_kokoro_preview, body.text, body.voice, output)
     return {"audio_url": f"/api/v1/speech/download/{output.name}", "engine": "kokoro"}
 
@@ -39,13 +40,14 @@ async def stream_tts(body: KokoroRequest) -> StreamingResponse:
     """Stream audio chunks so playback can start before the full clip is ready."""
 
     async def chunks():
-        output = Path(config.OUTPUT_DIR) / "stream-preview.wav"
+        output = Path(config.OUTPUT_DIR) / f"stream-preview-{uuid.uuid4().hex}.wav"
         await asyncio.to_thread(synthesize_kokoro_preview, body.text, body.voice, output)
         data = output.read_bytes()
         step = 4096
         for index in range(0, len(data), step):
             yield data[index : index + step]
             await asyncio.sleep(0)
+        output.unlink(missing_ok=True)
 
     return StreamingResponse(chunks(), media_type="audio/wav")
 
