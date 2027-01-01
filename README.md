@@ -345,8 +345,11 @@ With this setup, the API process remains on your main `.venv` dependencies, whil
 
 Authentication and rate limiting are configured via environment variables:
 
-- `API_KEY`: if set, clients must send `X-API-Key: <key>` (docs/openapi/health are exempt).
+- `API_KEY`: if set, clients must send `X-API-Key: <key>` or a valid web UI session cookie (docs/openapi/health are exempt).
+- `WEB_UI_USERNAME` / `WEB_UI_PASSWORD`: credentials for `POST /api/v1/auth/login`. A successful login sets an HttpOnly `audiomesh_session` cookie.
 - `RATE_LIMIT_PER_MINUTE`: per-key limit (default `100`), returned via `X-RateLimit-*` headers.
+
+When the API requires authentication, the web UI shows a sign-in screen on first load and whenever a request returns 401. After a successful sign-in, the page the user was viewing reloads its data. Sign out from the navigation bar or Settings. Session cookies and passwords are not stored in localStorage.
 
 See the interactive API documentation at `/docs` for detailed request/response schemas.
 

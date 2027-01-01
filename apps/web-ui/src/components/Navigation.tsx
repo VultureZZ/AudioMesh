@@ -4,6 +4,8 @@
 
 import { Link, useLocation } from 'react-router-dom';
 import { useState } from 'react';
+import { useAuth } from '../hooks/useAuth';
+import { Button } from './Button';
 
 const audioToolsChildren = [
   { path: '/audio-tools/ad-scanner', label: 'Ad Scanner' },
@@ -12,6 +14,7 @@ const audioToolsChildren = [
 
 export function Navigation() {
   const location = useLocation();
+  const { logout } = useAuth();
   const [audioToolsOpen, setAudioToolsOpen] = useState(false);
 
   const navLinks: { path: string; label: string }[] = [
@@ -96,6 +99,11 @@ export function Navigation() {
               </div>
             </div>
           </div>
+          <div className="hidden sm:flex sm:items-center">
+            <Button variant="secondary" onClick={() => void logout()}>
+              Sign out
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -131,6 +139,11 @@ export function Navigation() {
               {child.label}
             </Link>
           ))}
+          <div className="px-3 py-2">
+            <Button variant="secondary" onClick={() => void logout()}>
+              Sign out
+            </Button>
+          </div>
         </div>
       </div>
     </nav>

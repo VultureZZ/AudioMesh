@@ -197,6 +197,7 @@ The React + TypeScript web UI lives in `apps/web-ui/`.
   - `cp .env.example .env` and set `VITE_API_URL` (default `http://localhost:8000`)
   - `npm run dev`
 - See [`apps/web-ui/README.md`](../apps/web-ui/README.md) for more details.
+- If `API_KEY` is set, sign in on the web UI login screen with `WEB_UI_USERNAME` and `WEB_UI_PASSWORD`. The UI uses the HttpOnly session cookie from `POST /api/v1/auth/login` and shows the login screen again after a 401 or sign-out.
 
 ## Features: Podcast Library + Voice Profile from Audio
 
