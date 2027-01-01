@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 from pathlib import Path
 
@@ -35,13 +36,33 @@ async def generate_kokoro(body: KokoroRequest) -> dict[str, str]:
     return {"audio_url": f"/api/v1/speech/download/{output.name}", "engine": "kokoro"}
 
 
+def _synthesize_stream_clip(text: str, voice: str, output: Path) -> Path:
+    """Render one clip for chunked playback.
+
+    Mock inference keeps the Kokoro tone fallback used by CPU tests. Otherwise
+    Qwen3-TTS generates the clip, including custom voices from custom_voices/.
+    """
+    if os.getenv("AUDIOMESH_MOCK_INFERENCE", "0") == "1":
+        return synthesize_kokoro_preview(text, voice if voice in KOKORO_PRESET_VOICES else "af_heart", output)
+    from ..services.voice_generator import voice_generator
+
+    transcript = text if text.lstrip().lower().startswith("speaker ") else f"Speaker 1: {text}"
+    generated = voice_generator.generate_speech(
+        transcript=transcript,
+        speakers=[voice],
+        language="en",
+    )
+    output.write_bytes(Path(generated).read_bytes())
+    return output
+
+
 @router.post("/stream")
 async def stream_tts(body: KokoroRequest) -> StreamingResponse:
-    """Stream audio chunks so playback can start before the full clip is ready."""
+    """Stream Qwen3-TTS audio chunks. This replaces the removed VibeVoice realtime socket."""
 
     async def chunks():
         output = Path(config.OUTPUT_DIR) / f"stream-preview-{uuid.uuid4().hex}.wav"
-        await asyncio.to_thread(synthesize_kokoro_preview, body.text, body.voice, output)
+        await asyncio.to_thread(_synthesize_stream_clip, body.text, body.voice, output)
         data = output.read_bytes()
         step = 4096
         for index in range(0, len(data), step):

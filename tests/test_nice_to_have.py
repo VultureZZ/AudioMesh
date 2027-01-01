@@ -34,6 +34,7 @@ def test_streaming_tts_returns_audio_bytes(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(config, "OUTPUT_DIR", tmp_path)
     client = TestClient(app)
     response = client.post("/api/v1/speech/stream", json={"text": "Stream me", "voice": "af_heart"})
+    assert response.headers["content-type"].startswith("audio/wav")
     assert response.status_code == 200
     assert response.content[:4] == b"RIFF"
 
