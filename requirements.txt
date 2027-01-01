@@ -36,6 +36,12 @@ pyloudnorm>=0.1
 python-dotenv>=1.0.0
 pydantic>=2.0.0
 requests>=2.31.0
+PyJWT>=2.8.0
+sqlalchemy>=2.0.0
+psycopg[binary]>=3.1
+redis>=5.0.0
+boto3>=1.34.0
+httpx>=0.25.0
 
 # Article scraping and LLM dependencies
 beautifulsoup4>=4.12.0

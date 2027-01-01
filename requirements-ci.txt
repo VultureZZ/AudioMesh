@@ -23,3 +23,4 @@ sqlalchemy==2.0.40
 redis==5.2.1
 boto3==1.37.34
 psycopg[binary]==3.2.6
+PyJWT==2.10.1

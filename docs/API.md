@@ -6,6 +6,10 @@ This document describes the REST API exposed by the AudioMesh FastAPI backend.
 - **API version prefix**: `/api/v1`
 - **Interactive OpenAPI**: `http://localhost:8000/docs` (no auth / no rate-limit)
 
+## ChatGPT MCP
+
+ChatGPT connects through the remote MCP server at `/mcp` with OAuth 2.1. See [CHATGPT_MCP.md](CHATGPT_MCP.md) for architecture, env vars, and developer-mode setup. Custom GPT Actions can import `/openai/actions/openapi.json` and authenticate with `X-API-Key`.
+
 ## Authentication
 
 API key auth is controlled by the `API_KEY` environment variable:

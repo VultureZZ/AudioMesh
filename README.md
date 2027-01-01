@@ -15,6 +15,7 @@ A FastAPI + React project for generating speech, managing voices, and producing 
 - Transcript service for meetings, calls, voice memos, and interviews
 - GPU acceleration (CUDA) recommended
 - FastAPI backend with a web UI (React + TypeScript)
+- ChatGPT remote MCP server (`/mcp`) with OAuth 2.1, signed MP3 links, and a voice allowlist. See [docs/CHATGPT_MCP.md](docs/CHATGPT_MCP.md).
 
 ## Screenshots
 

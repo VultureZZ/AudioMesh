@@ -149,6 +149,7 @@ class VoiceStorage:
             "type": voice_type,
             "created_at": now,
             "audio_files": audio_files or [],
+            "chatgpt_enabled": False,
         }
         if language_code:
             voice_data["language_code"] = language_code

@@ -24,13 +24,22 @@ _SKIP_PATHS = frozenset(
         "/openapi.json",
         "/redoc",
         "/api/v1/auth/login",
+        "/mcp",
+        "/openai/actions/openapi.json",
     }
+)
+
+_SKIP_PREFIXES = (
+    "/.well-known/",
+    "/oauth/",
+    "/public/audio/",
 )
 
 
 class APIKeyAuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
-        if request.method == "OPTIONS" or request.url.path in _SKIP_PATHS:
+        path = request.url.path
+        if request.method == "OPTIONS" or path in _SKIP_PATHS or path.startswith(_SKIP_PREFIXES):
             return await call_next(request)
 
         api_key: Optional[str] = request.headers.get("X-API-Key")
