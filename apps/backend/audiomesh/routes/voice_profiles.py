@@ -1,6 +1,5 @@
 """Voice profile endpoints extracted from the voices router."""
 from datetime import datetime
-from typing import Optional
 
 from fastapi import APIRouter, HTTPException, status
 
@@ -214,7 +213,7 @@ async def create_or_update_voice_profile(
             if existing_profile and request.keywords:
                 # Enhance existing profile
                 logger.info(f"Enhancing existing profile for voice {voice_id} with keywords: {request.keywords}")
-                updated_voice = voice_manager.enhance_voice_profile(
+                voice_manager.enhance_voice_profile(
                     voice_id=voice_id,
                     keywords=request.keywords or [],
                 )
@@ -345,7 +344,7 @@ async def update_voice_profile_keywords(
 
         # Enhance profile with keywords
         try:
-            updated_voice = voice_manager.enhance_voice_profile(
+            voice_manager.enhance_voice_profile(
                 voice_id=voice_id,
                 keywords=request.keywords,
                 ollama_url=request.ollama_url,

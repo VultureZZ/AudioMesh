@@ -4,7 +4,7 @@ First-class genre templates driving Director prompts, library filtering, generat
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, List, Optional, Set
 
 # All SFX-ish categories that can be toggled per template

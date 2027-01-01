@@ -7,7 +7,7 @@ Supports Qwen3-TTS (5-15s optimal) and legacy duration scoring.
 """
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,6 @@ class AudioQualityAnalyzer:
         """
         try:
             import librosa
-            import numpy as np
 
             y, sr = librosa.load(str(combined_path), sr=None, mono=True)
 
@@ -183,7 +182,6 @@ class AudioQualityAnalyzer:
         try:
             y_harmonic, y_percussive = librosa.effects.hpss(y)
             harmonic_energy = float(np.sqrt(np.mean(y_harmonic ** 2)))
-            percussive_energy = float(np.sqrt(np.mean(y_percussive ** 2)))
             total_energy = float(np.sqrt(np.mean(y ** 2))) or 1e-10
             harmonic_ratio = harmonic_energy / total_energy
             if harmonic_ratio > MUSIC_HARMONIC_RATIO_THRESHOLD:

@@ -16,11 +16,8 @@ from ..models.schemas import (
     IndividualFileAnalysis,
     VoiceCreateResponse,
     VoiceListResponse,
-    VoiceProfileApplyRequest,
     VoiceProfileFromAudioResponse,
     VoiceProfile,
-    VoiceProfileRequest,
-    VoiceProfileResponse,
     VoiceQualityAnalysis,
     VoiceResponse,
     VoiceUpdateRequest,
@@ -399,7 +396,6 @@ async def create_voice(
                 )
 
             # Create temporary file
-            import tempfile
 
             suffix = Path(audio_file.filename).suffix
             temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
@@ -742,7 +738,6 @@ async def analyze_voice_profile_from_audio(
     if not audio_file.filename:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Audio file must have a filename")
 
-    import tempfile
     from pathlib import Path
 
     suffix = Path(audio_file.filename).suffix

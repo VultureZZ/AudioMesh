@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 COPY services/ml-tts/pyproject.toml /app/pyproject.toml
-RUN python3.11 -m pip install --upgrade pip uv \
+COPY services/ml-tts/worker.py /app/worker.py
+RUN python3.11 -m pip install --upgrade pip \
     && python3.11 -m pip install .
 
 USER audiomesh

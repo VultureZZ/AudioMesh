@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 COPY services/ml-asr/pyproject.toml /app/pyproject.toml
+COPY services/ml-asr/worker.py /app/worker.py
 RUN python3.11 -m pip install --upgrade pip && python3.11 -m pip install .
 
 USER audiomesh

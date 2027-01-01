@@ -441,7 +441,7 @@ class VoiceManager:
             voice_data["validation_feedback"] = validation_feedback
             return voice_data
 
-        except Exception as e:
+        except Exception:
             # Clean up on error
             if voice_dir.exists():
                 shutil.rmtree(voice_dir)

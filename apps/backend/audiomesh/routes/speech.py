@@ -5,7 +5,6 @@ import asyncio
 import json
 import logging
 import queue
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import FileResponse, StreamingResponse

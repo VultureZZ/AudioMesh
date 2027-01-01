@@ -54,7 +54,7 @@ if missing_files:
     for file_path in missing_files:
         print(f"  - {file_path}")
     print()
-    print("The src/ directory structure is missing.")
+    print("The apps/backend directory structure is missing.")
     print("You may need to:")
     print("  1. Pull the latest changes: git pull")
     print("  2. Or the files need to be committed and pushed from the development machine")

@@ -289,7 +289,6 @@ class VoiceGenerator:
             line = line.strip()
             if not line:
                 continue
-            speaker_name = speakers[speaker_index % len(speakers)]
             formatted_lines.append(f"Speaker {speaker_index + 1}: {line}")
             speaker_index += 1
 

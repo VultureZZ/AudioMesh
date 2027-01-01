@@ -15,6 +15,38 @@ services:
       - audiomesh-network
     restart: unless-stopped
 
+  ml-tts:
+    build:
+      context: .
+      dockerfile: services/ml-tts/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  ml-music:
+    build:
+      context: .
+      dockerfile: services/ml-music/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  ml-asr:
+    build:
+      context: .
+      dockerfile: services/ml-asr/Dockerfile
+    profiles: ["gpu"]
+    networks:
+      - audiomesh-network
+
+  audio-mix:
+    build:
+      context: .
+      dockerfile: services/audio-mix/Dockerfile
+    networks:
+      - audiomesh-network
+    restart: unless-stopped
+
   web-ui:
     container_name: audiomesh-web-ui
     build:

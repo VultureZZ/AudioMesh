@@ -84,7 +84,6 @@ class TestProductionDirectorJson(unittest.TestCase):
         self.assertEqual(out.get("episode_id"), "e-unit-test")
 
     def test_extract_json_balanced_braces(self):
-        inner = {"episode_id": "x", "a": {"b": 1}}
         text = 'Noise before {"episode_id": "x", "a": {"b": 1}} trailing'
         out = extract_json_object_from_llm_text(text)
         self.assertIsNotNone(out)

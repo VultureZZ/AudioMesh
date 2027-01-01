@@ -7,7 +7,6 @@ from typing import Dict, List, Optional
 
 import httpx
 
-from ..config import config
 from .ollama_client import OllamaClient
 
 logger = logging.getLogger(__name__)
@@ -236,7 +235,7 @@ class VoiceProfiler:
         """
         keyword_context = ""
         if keywords:
-            keyword_context = f"\n\n**KEYWORDS/CONTEXT:**\n"
+            keyword_context = "\n\n**KEYWORDS/CONTEXT:**\n"
             keyword_context += ", ".join(keywords)
             keyword_context += "\n\nUse these keywords to help identify the unique characteristics of this voice. "
             keyword_context += "If you recognize these keywords (e.g., a famous person's name), incorporate known speech patterns."

@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 
 WORKDIR /app
 COPY services/audio-mix/pyproject.toml /app/pyproject.toml
+COPY services/audio-mix/worker.py /app/worker.py
 RUN pip install --upgrade pip && pip install .
 
 USER audiomesh
