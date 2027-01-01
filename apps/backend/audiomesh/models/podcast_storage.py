@@ -32,7 +32,25 @@ class PodcastStorage:
                 initial_data = {"podcasts": {}}
                 self.storage_file.write_text(json.dumps(initial_data, indent=2))
 
+    def _use_sql(self) -> bool:
+        import os
+
+        explicit = os.getenv("AUDIOMESH_METADATA_BACKEND", "").strip().lower()
+        if explicit:
+            return explicit == "sql"
+        return bool(os.getenv("DATABASE_URL", "").strip())
+
     def _load(self) -> Dict:
+        if self._use_sql():
+            from ..db import PodcastRecord, init_db
+            from .. import db
+
+            init_db()
+            podcasts = {}
+            with db.SessionLocal() as session:
+                for row in session.query(PodcastRecord).all():
+                    podcasts[row.id] = dict(row.metadata_json or {})
+            return {"podcasts": podcasts}
         try:
             if self.storage_file.exists():
                 content = self.storage_file.read_text()
@@ -46,6 +64,30 @@ class PodcastStorage:
             return {"podcasts": {}}
 
     def _save(self, data: Dict) -> None:
+        if self._use_sql():
+            from ..db import PodcastRecord, init_db
+            from .. import db
+
+            init_db()
+            data.setdefault("podcasts", {})
+            with db.SessionLocal() as session:
+                existing = {row.id for row in session.query(PodcastRecord).all()}
+                keep = set()
+                for podcast_id, payload in data["podcasts"].items():
+                    session.merge(
+                        PodcastRecord(
+                            id=str(podcast_id),
+                            title=(payload or {}).get("title") if isinstance(payload, dict) else None,
+                            metadata_json=payload if isinstance(payload, dict) else {},
+                        )
+                    )
+                    keep.add(str(podcast_id))
+                for podcast_id in existing - keep:
+                    row = session.get(PodcastRecord, podcast_id)
+                    if row is not None:
+                        session.delete(row)
+                session.commit()
+            return
         with self.lock:
             self.storage_file.parent.mkdir(parents=True, exist_ok=True)
             data.setdefault("podcasts", {})

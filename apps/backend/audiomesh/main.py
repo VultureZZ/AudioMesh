@@ -16,7 +16,7 @@ from .idle_memory import idle_memory_watchdog
 from .middleware.auth import APIKeyAuthMiddleware
 from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
-from .routes import music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
+from .routes import jobs, music, podcast, podcasts, production_ui, settings, speech, transcripts, voice_profiles, voices
 from .routers import audio_tools
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
@@ -36,6 +36,25 @@ logging.getLogger("pipeline.structured").setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+async def _job_worker_loop() -> None:
+    import os
+
+    if os.getenv("AUDIOMESH_INLINE_WORKER", "1") != "1":
+        return
+    from .job_service import JOB_TYPES, process_next
+
+    from .job_service import requeue_abandoned_claims
+
+    while True:
+        ran = False
+        await asyncio.to_thread(requeue_abandoned_claims)
+        for job_type in JOB_TYPES:
+            if await asyncio.to_thread(process_next, job_type):
+                ran = True
+        if not ran:
+            await asyncio.sleep(0.2)
+
+
 async def _transcript_cleanup_loop() -> None:
     while True:
         try:
@@ -51,6 +70,7 @@ async def _transcript_cleanup_loop() -> None:
 async def lifespan(app: FastAPI):
     logger.info("AudioMesh API starting (TTS backend: %s)", config.TTS_BACKEND)
     app.state.transcript_cleanup_task = asyncio.create_task(_transcript_cleanup_loop())
+    app.state.job_worker_task = asyncio.create_task(_job_worker_loop())
     if getattr(config, "IDLE_MEMORY_PURGE_SECONDS", 0) > 0:
         app.state.idle_memory_task = asyncio.create_task(idle_memory_watchdog())
     else:
@@ -65,6 +85,9 @@ async def lifespan(app: FastAPI):
         idle_task = getattr(app.state, "idle_memory_task", None)
         if idle_task:
             idle_task.cancel()
+        worker_task = getattr(app.state, "job_worker_task", None)
+        if worker_task:
+            worker_task.cancel()
 
 
 app = FastAPI(
@@ -96,6 +119,8 @@ app.include_router(music.router)
 app.include_router(settings.router)
 app.include_router(audio_tools.router)
 app.include_router(production_ui.router)
+app.include_router(jobs.router)
+app.include_router(jobs.storage_router)
 
 
 @app.get("/health")

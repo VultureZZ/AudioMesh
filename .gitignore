@@ -64,3 +64,4 @@ packages/shared/dist/
 # Runtime data
 transcripts/
 audiomesh.db
+outputs/object-store/

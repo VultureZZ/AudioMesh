@@ -38,8 +38,31 @@ class VoiceStorage:
                 initial_data = {"voices": {}, "profiles": {}}
                 self.storage_file.write_text(json.dumps(initial_data, indent=2))
 
+    def _use_sql(self) -> bool:
+        import os
+
+        explicit = os.getenv("AUDIOMESH_METADATA_BACKEND", "").strip().lower()
+        if explicit:
+            return explicit == "sql"
+        return bool(os.getenv("DATABASE_URL", "").strip())
+
     def _load(self) -> Dict:
-        """Load metadata from storage file."""
+        """Load metadata from storage file or SQL."""
+        if self._use_sql():
+            from ..db import VoiceRecord, init_db
+            from .. import db
+
+            init_db()
+            voices = {}
+            profiles = {}
+            with db.SessionLocal() as session:
+                for row in session.query(VoiceRecord).all():
+                    payload = dict(row.metadata_json or {})
+                    profile = payload.pop("profile", None)
+                    voices[row.id] = payload
+                    if profile:
+                        profiles[row.id] = profile
+            return {"voices": voices, "profiles": profiles}
         try:
             if self.storage_file.exists():
                 content = self.storage_file.read_text()
@@ -55,7 +78,35 @@ class VoiceStorage:
             return {"voices": {}, "profiles": {}}
 
     def _save(self, data: Dict) -> None:
-        """Save metadata to storage file."""
+        """Save metadata to storage file or SQL."""
+        if self._use_sql():
+            from ..db import VoiceRecord, init_db
+            from .. import db
+
+            init_db()
+            data.setdefault("voices", {})
+            data.setdefault("profiles", {})
+            with db.SessionLocal() as session:
+                existing = {row.id for row in session.query(VoiceRecord).all()}
+                keep = set()
+                for voice_id, payload in data["voices"].items():
+                    merged = dict(payload)
+                    if voice_id in data["profiles"]:
+                        merged["profile"] = data["profiles"][voice_id]
+                    session.merge(
+                        VoiceRecord(
+                            id=str(voice_id),
+                            name=str(merged.get("name") or voice_id),
+                            metadata_json=merged,
+                        )
+                    )
+                    keep.add(str(voice_id))
+                for voice_id in existing - keep:
+                    row = session.get(VoiceRecord, voice_id)
+                    if row is not None:
+                        session.delete(row)
+                session.commit()
+            return
         with self.lock:
             self.storage_file.parent.mkdir(parents=True, exist_ok=True)
             data.setdefault("voices", {})
