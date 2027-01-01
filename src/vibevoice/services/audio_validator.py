@@ -2,14 +2,12 @@
 Audio validation service for voice training.
 
 Analyzes audio files and provides feedback on duration, quality, and recommendations.
-Supports Qwen3-TTS (single reference 3-60s) and VibeVoice-style (longer multi-file) rules.
+Supports Qwen3-TTS single-reference cloning (3-60s).
 """
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from ..config import config
-
-# Audio duration recommendations (in seconds) - VibeVoice / legacy
+# Audio duration recommendations (in seconds) - unused legacy values
 MIN_DURATION_SECONDS = 30.0  # Minimum recommended duration
 RECOMMENDED_MIN_DURATION = 60.0  # Recommended minimum (1 minute)
 RECOMMENDED_MAX_DURATION = 180.0  # Recommended maximum (3 minutes)
@@ -33,7 +31,7 @@ STANDARD_CHANNELS = 1  # Mono
 
 
 def _is_qwen3_backend() -> bool:
-    return (getattr(config, "TTS_BACKEND", "qwen3") or "qwen3").strip().lower() == "qwen3"
+    return True
 
 
 def get_qwen3_best_practice_tips() -> List[str]:
@@ -197,7 +195,7 @@ class AudioValidator:
                     "Combined reference size is over 10 MB; under 10 MB is recommended."
                 )
         else:
-            # Legacy VibeVoice-style rules
+            # Unused legacy duration rules
             if total_duration < MIN_DURATION_SECONDS:
                 warnings.append(
                     f"Total audio duration ({total_duration:.1f}s) is below minimum recommended ({MIN_DURATION_SECONDS}s). "

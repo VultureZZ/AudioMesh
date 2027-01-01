@@ -1,22 +1,20 @@
 # AudioMesh
 
-A FastAPI + React project for generating speech, managing voices, and producing multi-voice podcasts. Default TTS backend is **Qwen3-TTS**; legacy **VibeVoice** is supported via `TTS_BACKEND=vibevoice`.
+A FastAPI + React project for generating speech, managing voices, and producing multi-voice podcasts. Speech synthesis and custom-voice cloning use **Qwen3-TTS**.
 
 ## Overview
 
-- **Qwen3-TTS** (default): [QwenLM/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) for voice cloning and built-in speakers. No separate repo clone; install `pip install qwen-tts` and use.
-- **VibeVoice** (legacy): Community VibeVoice-1.5B with cloned repo and model when `TTS_BACKEND=vibevoice`.
+- **Qwen3-TTS**: [QwenLM/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) for voice cloning and built-in speakers. No separate repo clone; install `pip install qwen-tts` and use.
 
 ## Features
 
-- Multi-speaker voice generation (Qwen3-TTS or VibeVoice)
+- Multi-speaker voice generation with Qwen3-TTS
 - Built-in default voices (Alice, Frank, Mary, Carter, Maya) and custom voice cloning
 - Support for English and other languages (Qwen3-TTS: Chinese, Japanese, Korean, etc.)
 - Music generation with ACE-Step (custom prompts, lyrics-assisted mode, presets, and history)
 - Transcript service for meetings, calls, voice memos, and interviews
 - GPU acceleration (CUDA) recommended
 - FastAPI backend with a web UI (React + TypeScript)
-- Optional realtime streaming TTS over WebSocket (VibeVoice-Realtime demo)
 
 ## Screenshots
 
@@ -82,21 +80,32 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-With default `TTS_BACKEND=qwen3`, this installs `qwen-tts` and `soundfile`. Model weights download on first use.
+This installs `qwen-tts` and `soundfile`. Model weights download on first use.
 
-### 4. Provision model repos (recommended)
+Offline hosts (`HF_HUB_OFFLINE=1`) should already have the Qwen3-TTS snapshots in the Hugging Face cache. The server resolves a cached Hub id to that local snapshot automatically. If a load still fails, set `QWEN_TTS_BASE_MODEL`, `QWEN_TTS_CUSTOM_VOICE_MODEL`, and `QWEN_TTS_VOICE_DESIGN_MODEL` to the snapshot directories.
 
-Run setup once to provision both:
-- legacy VibeVoice assets (for `TTS_BACKEND=vibevoice`)
-- ACE-Step repository and dependencies (for Music generation)
+### 4. Provision ACE-Step (Music only)
+
+If you use the Music feature, clone ACE-Step and install its dependencies:
 
 ```bash
-python scripts/setup_vibevoice.py
+python scripts/setup_acestep.py
 ```
 
-If you only use default Qwen3-TTS speech and do not use the Music feature, this step is optional.
+If you only use Qwen3-TTS speech, this step is optional.
 
-### 5. Run the test script
+### 5. Existing custom voices
+
+Voices already stored under `custom_voices/` keep working with Qwen3-TTS. Each voice folder needs `combined.wav`, and `voice_metadata.json` keeps names, descriptions, language, gender, profiles, and transcripts.
+
+Optional sidecar migration (dry-run by default; writes new `qwen3/` files only):
+
+```bash
+python scripts/migrate_custom_voices_qwen3.py
+python scripts/migrate_custom_voices_qwen3.py --apply
+```
+
+### 6. Run the test script
 
 ```bash
 python tests/test_voice_generation.py
@@ -124,22 +133,21 @@ AudioMesh/
 │   ├── test_voice_generation.py  # Test script
 │   └── sample_transcript.txt     # Sample transcript
 ├── scripts/
-│   └── setup_vibevoice.py   # Setup script
+│   ├── setup_acestep.py     # ACE-Step music setup
+│   └── migrate_custom_voices_qwen3.py  # Optional custom-voice sidecar migration
 ├── docs/
 │   ├── SETUP.md             # Detailed setup guide
 │   └── screenshots/         # Web UI screenshots (README)
 ├── outputs/                  # Generated audio files
 ├── models/                   # Downloaded models
-└── VibeVoice/               # Cloned upstream VibeVoice repository (legacy backend)
+└── custom_voices/           # Custom clone references and metadata (gitignored)
 ```
 
 ## Models Utilized
 
 | Area | Models / components |
 | ---- | ------------------- |
-| **TTS (default)** | Qwen3-TTS: `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`, `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` (`QWEN_TTS_*`). |
-| **TTS (legacy)** | VibeVoice: `microsoft/VibeVoice-1.5B` (`TTS_BACKEND=vibevoice`, `MODEL_PATH`, `VIBEVOICE_REPO_DIR`). |
-| **Realtime TTS** | `microsoft/VibeVoice-Realtime-0.5B` (`REALTIME_VIBEVOICE_REPO_DIR`, `REALTIME_MODEL_ID`). |
+| **TTS** | Qwen3-TTS: `Qwen/Qwen3-TTS-12Hz-1.7B-Base`, `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`, `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` (`QWEN_TTS_*`). |
 | **Music** | ACE-Step runtime (`ACESTEP_CONFIG_PATH=acestep-v15-turbo`, `ACESTEP_LM_MODEL_PATH=acestep-5Hz-lm-0.6B`). Optional Ollama prompt refinement (`OLLAMA_*`, default `llama3.2`). Model defaults come from `.env`, and runtime selection can be changed in Settings. |
 | **Transcripts** | Whisper (`TRANSCRIPT_WHISPER_MODEL`, default `large-v3`) with speaker analysis tooling, plus configurable LLM analysis (`LLM_PROVIDER`, `LLM_MODEL`). |
 | **Podcast / lyrics** | Ollama for podcast script and lyric/caption assistance (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`). |
@@ -151,20 +159,15 @@ For full setup and API details, see `docs/SETUP.md` and `docs/API.md`.
 
 ### Generating Voice from Text
 
-1. Create a transcript file with the format:
+Use the web UI Generate page, or `POST /api/v1/speech/generate` with a transcript:
+
 ```
 Speaker 1: Your text here.
 Speaker 2: Response text here.
 Speaker 1: More dialogue.
 ```
 
-2. Run inference:
-```bash
-python VibeVoice/demo/inference_from_file.py \
-  --model_path models/VibeVoice-1.5B \
-  --txt_path path/to/your/transcript.txt \
-  --speaker_names Alice Frank
-```
+Speakers may be built-in names (`Alice`, `Frank`) or custom voice ids / names from `custom_voices/`.
 
 ### Custom Transcripts
 
@@ -188,9 +191,9 @@ pip install flash-attn --no-build-isolation
 
 ### Model Not Found
 
-Run the setup script again:
+Qwen3-TTS weights download on first speech request. For Music, run the ACE-Step setup script again:
 ```bash
-python scripts/setup_vibevoice.py
+python scripts/setup_acestep.py
 ```
 
 If the Music page shows `ACE-Step Not Configured`, ensure the setup script completed successfully and that `ACESTEP_REPO_DIR` points to the cloned ACE-Step folder.
@@ -359,17 +362,14 @@ This project structure is designed to support:
 
 ## Resources
 
-- [VibeVoice GitHub](https://github.com/vibevoice-community/VibeVoice) (legacy backend)
-- [VibeVoice Model on Hugging Face](https://huggingface.co/microsoft/VibeVoice-1.5B)
-- [VibeVoice Realtime Model on Hugging Face](https://huggingface.co/microsoft/VibeVoice-Realtime-0.5B)
 - [Qwen3-TTS GitHub](https://github.com/QwenLM/Qwen3-TTS)
-- [Beginner's Guide](https://www.kdnuggets.com/beginners-guide-to-vibevoice)
+- [ACE-Step GitHub](https://github.com/ace-step/ACE-Step-1.5)
 
 ## License
 
 This repository is licensed under the MIT License. See `LICENSE`.
 
-AudioMesh integrates with third-party software and models (for example the upstream VibeVoice repositories and models downloaded from Hugging Face) which are governed by their own licenses and terms. Review the upstream projects for details.
+AudioMesh integrates with third-party software and models (for example Qwen3-TTS, ACE-Step, and models downloaded from Hugging Face) which are governed by their own licenses and terms. Review the upstream projects for details.
 
 ## Disclaimer
 

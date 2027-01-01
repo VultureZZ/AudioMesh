@@ -11,7 +11,7 @@ numpy>=1.24.0
 transformers==4.57.3
 accelerate==1.12.0
 
-# Qwen3-TTS (when TTS_BACKEND=qwen3)
+# Qwen3-TTS
 qwen-tts>=0.1.1
 soundfile>=0.12.0
 
@@ -56,7 +56,6 @@ faster-whisper>=1.1.1; python_version < "3.13"
 # Note: Requires CUDA and may need specific CUDA/PyTorch versions
 # If not installed, the model will fall back to SDPA (scaled dot product attention)
 
-# Legacy VibeVoice (when TTS_BACKEND=vibevoice): clone VibeVoice repo and run pip install -e VibeVoice/
 # Optional: flash-attn for lower GPU memory with Qwen3-TTS (pip install flash-attn --no-build-isolation)
 
 # Transcript service dependencies

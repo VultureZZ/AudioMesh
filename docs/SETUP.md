@@ -2,13 +2,13 @@
 
 This guide provides step-by-step instructions for setting up AudioMesh from scratch.
 
-The default TTS backend is **Qwen3-TTS** (set `TTS_BACKEND=qwen3`). You can use legacy **VibeVoice** by setting `TTS_BACKEND=vibevoice` and running the VibeVoice setup.
+Speech synthesis and custom-voice cloning use **Qwen3-TTS**.
 
 ## Table of Contents
 
 1. [Prerequisites](#prerequisites)
 2. [Initial Setup (Qwen3-TTS)](#initial-setup-qwen3-tts)
-3. [Legacy VibeVoice Setup](#legacy-vibevoice-setup)
+3. [Custom voice migration](#custom-voice-migration)
 4. [Verification](#verification)
 5. [Feature Setup: Music and Transcription](#feature-setup-music-and-transcription)
 6. [Troubleshooting](#troubleshooting)
@@ -20,7 +20,7 @@ The default TTS backend is **Qwen3-TTS** (set `TTS_BACKEND=qwen3`). You can use 
 - **Operating System**: Linux, macOS, or Windows
 - **Python**: 3.11 or 3.12 (3.12 recommended for Qwen3-TTS)
 - **RAM**: Minimum 8GB (16GB recommended)
-- **Disk Space**: ~6GB for Qwen3-TTS models (or VibeVoice model if using legacy)
+- **Disk Space**: ~6GB for Qwen3-TTS models
 - **GPU**: CUDA-capable GPU recommended (NVIDIA with CUDA 11.8+)
 
 ### Software Requirements
@@ -97,11 +97,26 @@ Notes:
 
 ### Step 4: Environment (optional)
 
-- `TTS_BACKEND=qwen3` (default) or `vibevoice` for legacy
 - `QWEN_TTS_DEVICE=cuda:0` or `cpu`
 - `QWEN_TTS_CUSTOM_VOICE_MODEL=Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`
 - `QWEN_TTS_BASE_MODEL=Qwen/Qwen3-TTS-12Hz-1.7B-Base`
+- `QWEN_TTS_VOICE_DESIGN_MODEL=Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`
 - `TTS_MODEL_IDLE_UNLOAD_SECONDS=15` — unload TTS models after this many seconds of no use (0 = never unload)
+- `CUSTOM_VOICES_DIR=custom_voices` — directory for clone references, profiles, and metadata
+
+If an older `.env` still sets `TTS_BACKEND` to a removed backend name, the server logs a warning and uses Qwen3-TTS.
+
+### Offline Hugging Face cache
+
+Qwen3-TTS loads speech-tokenizer metadata through the Hub when given a default repo id such as `Qwen/Qwen3-TTS-12Hz-1.7B-Base`. With `HF_HUB_OFFLINE=1`, that lookup can fail even when the weights are already cached. Online loads work, and so does pointing the model env vars at the local snapshot path.
+
+AudioMesh resolves a cached Hub id to the local snapshot automatically. After the first successful download, offline generation should work without changing `.env`. If you still see a tokenizer metadata error, set:
+
+```bash
+QWEN_TTS_CUSTOM_VOICE_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-CustomVoice/snapshots/<revision>
+QWEN_TTS_BASE_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/<revision>
+QWEN_TTS_VOICE_DESIGN_MODEL=/path/to/hf/cache/models--Qwen--Qwen3-TTS-12Hz-1.7B-VoiceDesign/snapshots/<revision>
+```
 
 Optional FlashAttention 2 for lower GPU memory:
 ```bash
@@ -110,7 +125,7 @@ pip install flash-attn --no-build-isolation
 
 ### Voice cloning best practices (Qwen3-TTS)
 
-When creating custom voices with `TTS_BACKEND=qwen3`, use these guidelines for best clone quality:
+When creating custom voices, use these guidelines for best clone quality:
 
 - **Reference length:** 3–60 seconds total (combined from one or more files). Optimal is 5–15 seconds of clear speech. Audio over 60 seconds is truncated automatically.
 - **Transcript:** Providing a transcript of the reference audio (e.g. in the voice profile) improves cloning accuracy.
@@ -118,35 +133,22 @@ When creating custom voices with `TTS_BACKEND=qwen3`, use these guidelines for b
 - **Technical:** Mono, 24 kHz or higher (the server normalizes). Keep reference files under 10 MB when possible.
 - **Environment:** Record in a quiet space; avoid long pauses (over 2 seconds) and very short phrases.
 
-**Legacy VibeVoice:** To use VibeVoice instead, set `TTS_BACKEND=vibevoice` and run:
+### Custom voice migration
+
+Existing installs keep voices in `custom_voices/`:
+
+- `custom_voices/<voice_id>/combined.wav` (plus `original/` clips and optional `image.webp`)
+- `custom_voices/voice_samples/<voice_id>.wav` and `<voice_id>.json` preview cache
+- `custom_voices/voice_metadata.json` with names, descriptions, language, gender, profiles, and transcripts
+
+Qwen3-TTS loads that layout as-is. Cloning uses `combined.wav` and `profile.transcript` when present. Voices without a transcript still clone in x-vector mode.
+
+An optional sidecar migration writes new files under `custom_voices/<voice_id>/qwen3/` (`ref.wav` copy + `ref.json`). It never deletes or overwrites the original WAV, metadata, or profile. Dry-run is the default:
+
 ```bash
-python scripts/setup_vibevoice.py
-```
-**Expected output (legacy only):**
-```
-============================================================
-VibeVoice Setup Script
-============================================================
-
-[1/4] Cloning VibeVoice repository...
-Cloning VibeVoice repository to /path/to/AudioMesh/VibeVoice...
-✓ Repository cloned successfully
-
-[2/4] Installing VibeVoice package...
-Installing VibeVoice package...
-✓ VibeVoice package installed successfully
-
-[3/4] Downloading model from Hugging Face...
-Downloading model microsoft/VibeVoice-1.5B to /path/to/models/VibeVoice-1.5B...
-This may take a while (model is ~5.4 GB)...
-✓ Model downloaded successfully
-
-[4/4] Verifying installation...
-✓ VibeVoice repository
-✓ Model directory
-✓ VibeVoice package importable
-
-Setup completed successfully!
+python scripts/migrate_custom_voices_qwen3.py
+python scripts/migrate_custom_voices_qwen3.py --custom-voices-dir /path/to/custom_voices
+python scripts/migrate_custom_voices_qwen3.py --apply
 ```
 
 ### Step 5: Verify Installation
@@ -159,40 +161,6 @@ python tests/test_voice_generation.py
 
 You should see output indicating successful voice generation, and an audio file in the `outputs/` directory.
 
-## Manual Setup (Alternative)
-
-If the automated setup script fails, you can set up manually:
-
-### 1. Clone VibeVoice Repository
-
-```bash
-git clone --depth 1 https://github.com/vibevoice-community/VibeVoice.git
-```
-
-### 2. Install VibeVoice Package
-
-```bash
-pip install -e VibeVoice/
-```
-
-### 3. Download Model
-
-```python
-from huggingface_hub import snapshot_download
-
-snapshot_download(
-    "microsoft/VibeVoice-1.5B",
-    local_dir="models/VibeVoice-1.5B",
-    local_dir_use_symlinks=False
-)
-```
-
-Or using the command line:
-
-```bash
-huggingface-cli download microsoft/VibeVoice-1.5B --local-dir models/VibeVoice-1.5B
-```
-
 ## Verification
 
 ### Check GPU Availability
@@ -204,28 +172,14 @@ if torch.cuda.is_available():
     print(f"GPU: {torch.cuda.get_device_name(0)}")
 ```
 
-### Verify Model Files
-
-Check that the model directory contains the necessary files:
-
-```bash
-ls -lh models/VibeVoice-1.5B/
-```
-
-You should see files like:
-- `config.json`
-- `model.safetensors.index.json`
-- `model-00001-of-00003.safetensors`
-- `model-00002-of-00003.safetensors`
-- `model-00003-of-00003.safetensors`
-- `preprocessor_config.json`
-
 ### Test Import
 
 ```python
-import vibevoice
-print("VibeVoice imported successfully")
+import qwen_tts
+print("qwen-tts imported successfully")
 ```
+
+Qwen3-TTS weights download from Hugging Face on first use.
 
 ## API Reference
 
@@ -281,10 +235,10 @@ Music generation endpoints (`/api/v1/music/*`) require an ACE-Step checkout and 
 Recommended one-time setup from the repo root:
 
 ```bash
-python scripts/setup_vibevoice.py
+python scripts/setup_acestep.py
 ```
 
-This provisions legacy VibeVoice assets and ACE-Step dependencies used by the Music feature.
+This provisions the ACE-Step repository and dependencies used by the Music feature.
 
 Set or verify these environment variables (for example in `.env`):
 
@@ -360,55 +314,6 @@ Quick verification:
 - Poll `GET /api/v1/transcripts/{transcript_id}/status` until complete.
 - If jobs fail immediately in `subprocess` mode, verify `.venv-transcripts` exists and `TRANSCRIPT_WORKER_PYTHON` points to a valid Python executable.
 
-## Optional: Realtime TTS (VibeVoice-Realtime-0.5B)
-
-This repo supports a realtime streaming TTS mode via `WS /api/v1/speech/realtime`.
-
-Under the hood, the backend launches the official **microsoft/VibeVoice** realtime websocket demo as a subprocess (it is *not* bundled in this repo).
-
-### Step A: Clone the Microsoft VibeVoice repo (realtime demo server)
-
-From the project root:
-
-```bash
-git clone --depth 1 https://github.com/microsoft/VibeVoice.git VibeVoice-Microsoft
-```
-
-### Step B: Install its Python package (in the same `.venv`)
-
-```bash
-pip install -e VibeVoice-Microsoft/
-```
-
-Note: Both the community repo and the Microsoft repo install a Python package named `vibevoice`. If you install both into the same `.venv`, whichever is installed last can “win” imports for subprocess demos. This project now forces subprocesses to import from the intended repo via `PYTHONPATH`, so both features can coexist in one `.venv`.
-
-### Step C: Configure the backend to find/run it
-
-Set environment variables (e.g. in your `.env`):
-
-- `REALTIME_VIBEVOICE_REPO_DIR=VibeVoice-Microsoft`
-- `REALTIME_MODEL_ID=microsoft/VibeVoice-Realtime-0.5B`
-- `REALTIME_DEVICE=cuda` (or `cpu`, `mps`)
-- `REALTIME_PORT=6767` (recommended; choose any free port)
-
-Then start the backend and open the frontend **Realtime** page.
-
-Important:
-- If you set env vars in the shell, they must be **exported** to affect `run_api.py`.
-  - Good: `export REALTIME_PORT=6767` then `./run_api.py`
-  - Also good (one command): `REALTIME_PORT=6767 ./run_api.py`
-  - Not enough by itself: `REALTIME_PORT=6767` (won’t propagate to child processes)
-
-Notes:
-- The upstream demo server streams **PCM16LE mono @ 24kHz**.
-- The upstream demo currently expects the full text at connection time; this repo’s WebSocket API buffers text until you send `flush`.
-
-### Changing the realtime port later
-
-You can change the port at any time by setting `REALTIME_PORT` to a different unused port and restarting the backend.
-
-If you ever run the upstream demo server manually, its port must match `REALTIME_PORT` as well (the backend connects to `http://REALTIME_HOST:REALTIME_PORT` and `ws://REALTIME_HOST:REALTIME_PORT/stream`).
-
 ## Troubleshooting
 
 ### Issue: FlashAttention2 Warning
@@ -464,11 +369,8 @@ If you ever run the upstream demo server manually, its port must match `REALTIME
 
 **Solutions:**
 1. Check internet connection
-2. Use Hugging Face CLI with resume:
-   ```bash
-   huggingface-cli download microsoft/VibeVoice-1.5B --local-dir models/VibeVoice-1.5B --resume-download
-   ```
-3. Download manually from [Hugging Face](https://huggingface.co/microsoft/VibeVoice-1.5B)
+2. Retry the first speech request so Qwen3-TTS can resume the Hugging Face download
+3. Confirm `HF_TOKEN` if a gated model is required
 
 ### Issue: Voice Names Not Found
 
@@ -477,36 +379,22 @@ If you ever run the upstream demo server manually, its port must match `REALTIME
 - Available voices list is empty
 
 **Solutions:**
-1. Check that voice files exist in `VibeVoice/demo/voices/`
-2. Use exact names from the "Available voices" list
-3. Common names: `Alice`, `Frank`, `Mary`, `Carter`, `Maya`
-
-### Issue: Inference Script Not Found
-
-**Symptoms:**
-- `FileNotFoundError: inference_from_file.py`
-
-**Solutions:**
-1. Verify VibeVoice repo is cloned: `ls VibeVoice/demo/`
-2. Re-clone the repository:
-   ```bash
-   rm -rf VibeVoice
-   git clone --depth 1 https://github.com/vibevoice-community/VibeVoice.git
-   ```
+1. Confirm `custom_voices/voice_metadata.json` lists the voice and `custom_voices/<voice_id>/combined.wav` exists
+2. Use the voice id or display name from `GET /api/v1/voices`
+3. Built-in names: `Alice`, `Frank`, `Mary`, `Carter`, `Maya`
 
 ### Issue: Package Installation Fails
 
 **Symptoms:**
-- `pip install -e VibeVoice/` fails
+- `pip install -r requirements.txt` fails
 - Missing dependencies
 
 **Solutions:**
-1. Check Python version: `python --version` (need 3.8+)
+1. Check Python version: `python --version` (need 3.11 or 3.12)
 2. Upgrade pip: `pip install --upgrade pip`
 3. Install build tools:
    - Linux: `sudo apt-get install build-essential`
    - macOS: `xcode-select --install`
-4. Check VibeVoice's `pyproject.toml` or `setup.py` for requirements
 
 ### Issue: Slow Generation on CPU
 
@@ -535,11 +423,7 @@ After successful setup:
    python tests/test_voice_generation.py Mary Carter
    ```
 
-4. **Explore the VibeVoice repository:**
-   - Check `VibeVoice/demo/` for more examples
-   - Read the VibeVoice documentation
-
-5. **Start developing:**
+4. **Start developing:**
    - Plan your API structure in `src/vibevoice/`
    - Design your web interface
    - Write additional tests
@@ -607,8 +491,7 @@ Fix by changing ownership of the frontend build output back to your user (or rem
 
 ## Additional Resources
 
-- [VibeVoice Community Repository](https://github.com/vibevoice-community/VibeVoice)
-- [VibeVoice Model Card](https://huggingface.co/microsoft/VibeVoice-1.5B)
+- [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)
 - [Hugging Face Documentation](https://huggingface.co/docs)
 - [PyTorch Installation Guide](https://pytorch.org/get-started/locally/)
 
@@ -616,7 +499,6 @@ Fix by changing ownership of the frontend build output back to your user (or rem
 
 If you encounter issues not covered here:
 
-1. Check the VibeVoice repository issues
-2. Review the beginner's guide: https://www.kdnuggets.com/beginners-guide-to-vibevoice
-3. Check Hugging Face model discussions
-4. Review error messages carefully - they often contain helpful information
+1. Check the Qwen3-TTS repository issues
+2. Check Hugging Face model discussions
+3. Review error messages carefully - they often contain helpful information

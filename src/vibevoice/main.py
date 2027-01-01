@@ -20,9 +20,7 @@ from .middleware.idle_activity import IdleActivityMiddleware
 from .middleware.rate_limit import RateLimitMiddleware
 from .idle_memory import idle_memory_watchdog
 from .routes import speech, voices, podcasts, transcripts, music, settings, production_ui
-from .routes import realtime_speech
 from .routers import audio_tools
-from .services.realtime_process import realtime_process_manager
 from .services.music_process import music_process_manager
 from .services.transcript_service import transcript_service
 
@@ -61,21 +59,12 @@ logger.info("=" * 80)
 logger.info("AudioMesh API Starting")
 logger.info("=" * 80)
 logger.info("Configuration:")
-logger.info("  TTS backend: %s", config.TTS_BACKEND)
-if config.TTS_BACKEND.strip().lower() == "vibevoice":
-    logger.info("  Model path: %s", config.MODEL_PATH)
-else:
-    logger.info("  Qwen3 CustomVoice model: %s", getattr(config, "QWEN_TTS_CUSTOM_VOICE_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"))
+logger.info("  TTS backend: qwen3")
+logger.info("  Qwen3 CustomVoice model: %s", getattr(config, "QWEN_TTS_CUSTOM_VOICE_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"))
 logger.info("  Output directory: %s", config.OUTPUT_DIR)
 logger.info("  Custom voices directory: %s", config.CUSTOM_VOICES_DIR)
 logger.info("  Rate limit: %s requests/minute", config.RATE_LIMIT_PER_MINUTE)
 logger.info("  API key required: %s", config.requires_api_key)
-logger.info("Realtime configuration:")
-logger.info(f"  Realtime host: {config.REALTIME_HOST}")
-logger.info(f"  Realtime port: {config.REALTIME_PORT}")
-logger.info(f"  Realtime model: {config.REALTIME_MODEL_ID}")
-logger.info(f"  Realtime device: {config.REALTIME_DEVICE}")
-logger.info(f"  Realtime repo dir: {config.REALTIME_VIBEVOICE_REPO_DIR}")
 logger.info(
     "Idle memory purge: %ss after inactivity (poll %ss); set IDLE_MEMORY_PURGE_SECONDS=0 to disable",
     getattr(config, "IDLE_MEMORY_PURGE_SECONDS", 0),
@@ -100,7 +89,6 @@ app.add_middleware(
 
 # Register routes
 app.include_router(speech.router)
-app.include_router(realtime_speech.router)
 app.include_router(voices.router)
 app.include_router(transcripts.router)
 app.include_router(podcast_router)
@@ -113,8 +101,6 @@ app.include_router(production_ui.router)
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    # Best-effort shutdown of the realtime subprocess (if we started it).
-    realtime_process_manager.stop()
     music_process_manager.stop()
     cleanup_task = getattr(app.state, "transcript_cleanup_task", None)
     if cleanup_task:

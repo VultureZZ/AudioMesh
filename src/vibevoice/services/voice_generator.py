@@ -1,13 +1,10 @@
 """
 Voice generation service.
 
-Supports Qwen3-TTS (default) and legacy VibeVoice subprocess.
+Uses Qwen3-TTS for speech synthesis and custom-voice cloning.
 """
 import logging
 import os
-import subprocess
-import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Union
@@ -18,16 +15,22 @@ from .voice_manager import voice_manager
 logger = logging.getLogger(__name__)
 
 
-def _get_tts_backend():
-    """Return the configured TTS backend instance (lazy)."""
+def _resolved_tts_backend_name() -> str:
+    """Always use Qwen3-TTS. Legacy backend names fall back with a warning."""
     backend_name = (config.TTS_BACKEND or "qwen3").strip().lower()
-    if backend_name == "qwen3":
-        from .tts import Qwen3Backend
-        return Qwen3Backend()
-    if backend_name == "vibevoice":
-        return None
-    logger.warning("Unknown TTS_BACKEND=%s; using qwen3", backend_name)
+    if backend_name and backend_name != "qwen3":
+        logger.warning(
+            "TTS_BACKEND=%s is no longer supported; falling back to qwen3",
+            backend_name,
+        )
+    return "qwen3"
+
+
+def _get_tts_backend():
+    """Return the Qwen3-TTS backend instance (lazy)."""
+    _resolved_tts_backend_name()
     from .tts import Qwen3Backend
+
     return Qwen3Backend()
 
 
@@ -38,20 +41,11 @@ class VoiceGenerator:
         """Initialize voice generator."""
         self.output_dir = config.OUTPUT_DIR
         self._backend = None
-        self._use_legacy = (config.TTS_BACKEND or "qwen3").strip().lower() == "vibevoice"
-        if self._use_legacy:
-            self.model_path = config.MODEL_PATH
-            self.vibevoice_repo_dir = config.VIBEVOICE_REPO_DIR
-            self.inference_script = self.vibevoice_repo_dir / "demo" / "inference_from_file.py"
-            logger.info("VoiceGenerator initialized (legacy VibeVoice)")
-            logger.info("  Model path: %s", self.model_path)
-            logger.info("  VibeVoice repo: %s", self.vibevoice_repo_dir)
-        else:
-            logger.info("VoiceGenerator initialized (TTS backend: %s)", config.TTS_BACKEND or "qwen3")
+        logger.info("VoiceGenerator initialized (TTS backend: qwen3)")
         logger.info("  Output directory: %s", self.output_dir)
 
     def _get_backend(self):
-        if self._backend is None and not self._use_legacy:
+        if self._backend is None:
             self._backend = _get_tts_backend()
         return self._backend
 
@@ -60,7 +54,7 @@ class VoiceGenerator:
         Validate that all speakers exist.
 
         Args:
-            speakers: List of speaker names (canonical or mapped format)
+            speakers: List of speaker names or custom voice ids
 
         Returns:
             Canonical voice names in request order (same length as ``speakers``).
@@ -75,36 +69,34 @@ class VoiceGenerator:
 
         all_voices = voice_manager.list_all_voices()
         available_names = {v["name"] for v in all_voices}
+        available_ids = {v.get("id") for v in all_voices if v.get("id")}
         logger.debug("Available voices: %s", sorted(available_names))
 
-        available_names_lower = {name.lower(): name for name in available_names}
+        available_lookup = {name.lower(): name for name in available_names}
+        for voice_id in available_ids:
+            available_lookup.setdefault(str(voice_id).lower(), str(voice_id))
         invalid_speakers = []
-        for normalized in normalized_speakers:
-            if normalized.lower() not in available_names_lower:
-                invalid_speakers.append(normalized)
+        resolved = []
+        for original, normalized in zip(speakers, normalized_speakers):
+            key = normalized.lower()
+            if key in available_lookup:
+                resolved.append(available_lookup[key] if available_lookup[key] in available_names else normalized)
+                continue
+            if original.lower() in available_lookup:
+                resolved.append(normalized)
+                continue
+            invalid_speakers.append(normalized)
 
         if invalid_speakers:
             logger.error("Invalid speakers detected: %s", invalid_speakers)
             raise ValueError(f"Invalid speakers: {', '.join(invalid_speakers)}")
 
-        logger.info("Speaker validation passed: %s (normalized: %s)", speakers, normalized_speakers)
+        logger.info("Speaker validation passed: %s (normalized: %s)", speakers, resolved)
         voice_map = ", ".join(
-            f"Speaker {i + 1}→{normalized_speakers[i]}" for i in range(len(normalized_speakers))
+            f"Speaker {i + 1}→{resolved[i]}" for i in range(len(resolved))
         )
         logger.info("  Script Speaker N uses TTS voice: %s", voice_map)
-        return normalized_speakers
-
-    def create_transcript_file(self, transcript: str) -> Path:
-        """Create a temporary transcript file (used by legacy path)."""
-        temp_file = tempfile.NamedTemporaryFile(
-            mode="w",
-            suffix=".txt",
-            delete=False,
-            prefix="transcript_",
-        )
-        temp_file.write(transcript)
-        temp_file.close()
-        return Path(temp_file.name)
+        return resolved
 
     def generate_speech(
         self,
@@ -118,9 +110,8 @@ class VoiceGenerator:
         breath_audio_path: Optional[Path] = None,
     ) -> Path:
         """
-        Generate speech from transcript.
+        Generate speech from transcript using Qwen3-TTS.
 
-        Uses Qwen3-TTS backend by default; set TTS_BACKEND=vibevoice for legacy subprocess.
         speaker_instructions: optional list of style/emotion instructions (one per speaker).
 
         When ``voice_direction`` is set (list of dicts or VoiceDirectionLine-like rows aligned
@@ -132,7 +123,7 @@ class VoiceGenerator:
         logger.info("  Speakers: %s", speakers)
         logger.info("  Output filename: %s", output_filename or "auto-generated")
 
-        self.validate_speakers(speakers)
+        speakers = self.validate_speakers(speakers)
         if speaker_instructions is not None and len(speaker_instructions) != len(speakers):
             raise ValueError(
                 f"speaker_instructions length ({len(speaker_instructions)}) must match speakers ({len(speakers)})"
@@ -144,8 +135,6 @@ class VoiceGenerator:
             output_filename = f"{timestamp}_generated.wav"
         output_path = self.output_dir / output_filename
 
-        if self._use_legacy:
-            return self._generate_speech_legacy(transcript, speakers, output_path)
         return self._generate_speech_backend(
             transcript,
             speakers,
@@ -282,66 +271,6 @@ class VoiceGenerator:
         logger.info("Speech generation completed: %s", output_path)
         return output_path
 
-    def _generate_speech_legacy(
-        self,
-        transcript: str,
-        speakers: List[str],
-        output_path: Path,
-    ) -> Path:
-        """Generate using legacy VibeVoice subprocess."""
-        if not self.model_path.exists():
-            logger.error("Model not found at %s", self.model_path)
-            raise RuntimeError(f"Model not found at {self.model_path}")
-        if not self.inference_script.exists():
-            logger.error("Inference script not found at %s", self.inference_script)
-            raise RuntimeError(f"Inference script not found at {self.inference_script}")
-
-        transcript_file = self.create_transcript_file(transcript)
-        try:
-            resolved_speakers = []
-            for speaker in speakers:
-                resolved = voice_manager.resolve_voice_name(speaker)
-                resolved_speakers.append(resolved)
-
-            cmd = [
-                sys.executable,
-                str(self.inference_script),
-                "--model_path",
-                str(self.model_path),
-                "--txt_path",
-                str(transcript_file),
-                "--speaker_names",
-            ] + resolved_speakers
-
-            env = os.environ.copy()
-            env["PYTHONPATH"] = str(self.vibevoice_repo_dir) + os.pathsep + env.get("PYTHONPATH", "")
-
-            logger.info("Executing VibeVoice inference: %s", " ".join(cmd))
-            result = subprocess.run(
-                cmd,
-                cwd=str(config.PROJECT_ROOT),
-                env=env,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-
-            generated_files = list(self.output_dir.glob("*generated.wav"))
-            if generated_files:
-                latest_file = max(generated_files, key=lambda p: p.stat().st_mtime)
-                if latest_file != output_path:
-                    latest_file.rename(output_path)
-                return output_path
-            if output_path.exists():
-                return output_path
-            raise RuntimeError("Generated audio file not found")
-        except subprocess.CalledProcessError as e:
-            logger.error("Inference failed: %s", e.stderr or e.stdout or "Unknown error")
-            raise RuntimeError(f"Inference failed: {e.stderr or e.stdout or 'Unknown error'}") from e
-        finally:
-            if transcript_file.exists():
-                transcript_file.unlink()
-
     def format_transcript(self, transcript: str, speakers: List[str]) -> str:
         """
         Format transcript to ensure proper speaker labels.
@@ -367,9 +296,7 @@ class VoiceGenerator:
         return "\n".join(formatted_lines)
 
     def tts_has_inflight_generation(self) -> bool:
-        """True while Qwen3-TTS (or another backend) is inside generate()."""
-        if self._use_legacy:
-            return False
+        """True while Qwen3-TTS is inside generate()."""
         backend = self._backend
         if backend is None:
             return False
@@ -381,8 +308,6 @@ class VoiceGenerator:
         Unload in-process TTS weights and release CUDA caches so another workload (e.g.
         ACE-Step in a subprocess) can use the GPU.
         """
-        if self._use_legacy:
-            return
         backend = self._backend
         if backend is None:
             return

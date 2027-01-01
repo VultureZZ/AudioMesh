@@ -58,10 +58,9 @@ If Ollama JSON segmentation fails, a deterministic fallback (`_fallback_segments
 
 **TTS backends:**
 
-- **Qwen3-TTS** (default): `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` for named/cloned voices; base and VoiceDesign variants for built-in speakers. Runs on CUDA.
-- **VibeVoice** (legacy, `TTS_BACKEND=vibevoice`): `microsoft/VibeVoice-1.5B` via the upstream inference scripts.
+- **Qwen3-TTS**: `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` for built-in speakers; Base for cloned voices; VoiceDesign for text-described voices. Runs on CUDA.
 
-**Technologies:** PyTorch, Qwen3-TTS or VibeVoice model, CUDA.
+**Technologies:** PyTorch, Qwen3-TTS, CUDA.
 
 ---
 
@@ -166,8 +165,7 @@ If `save_to_library=true`:
 | Web framework / API | FastAPI (Python), uvicorn |
 | Script / segmentation LLM | Ollama (local), default model `llama3.2` |
 | Article scraping | `requests` + HTML parsing |
-| Text-to-speech (default) | Qwen3-TTS 1.7B on CUDA |
-| Text-to-speech (legacy) | VibeVoice 1.5B on CUDA |
+| Text-to-speech | Qwen3-TTS 1.7B on CUDA |
 | Timing alignment | WhisperX (`large-v3`) + forced phoneme alignment |
 | Music generation | ACE-Step (`acestep-v15-turbo` DiT + `acestep-5Hz-lm-0.6B` LM) |
 | Audio composition | pydub (`AudioSegment`) |
@@ -184,7 +182,7 @@ Key environment variables that affect podcast production:
 
 | Variable | Default | Effect |
 |---|---|---|
-| `TTS_BACKEND` | `qwen3` | `qwen3` or `vibevoice` |
+| `QWEN_TTS_DEVICE` | `cuda:0` | Device for Qwen3-TTS |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server for script and segmentation |
 | `OLLAMA_MODEL` | `llama3.2` | LLM used for script and segment generation |
 | `DIRECTOR_TIMEOUT_SECONDS` | `240` | Ollama timeout (seconds) per ProductionDirector tool loop or JSON plan attempt |
