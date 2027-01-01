@@ -28,6 +28,8 @@ interface CreateVoiceModalProps {
     language_code?: string;
     gender?: string;
     image?: File;
+    consent_attested?: boolean;
+    speaker_name?: string;
   }) => Promise<VoiceCreateResponse | null>;
 }
 
@@ -35,6 +37,8 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [creationSource, setCreationSource] = useState<CreateVoiceSource>('audio');
 
+  const [consentAttested, setConsentAttested] = useState(false);
+  const [speakerName, setSpeakerName] = useState('');
   const [voiceName, setVoiceName] = useState('');
   const [voiceDescription, setVoiceDescription] = useState('');
   const [voiceKeywords, setVoiceKeywords] = useState('');
@@ -61,6 +65,8 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
 
   const resetAndClose = () => {
     setCreationSource('audio');
+    setConsentAttested(false);
+    setSpeakerName('');
     setVoiceName('');
     setVoiceDescription('');
     setVoiceKeywords('');
@@ -134,6 +140,11 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
       }
     }
 
+    if (creationSource !== 'prompt' && !consentAttested) {
+      setError('Confirm that you have the speaker’s consent before cloning a voice.');
+      return;
+    }
+
     setCreating(true);
     setError(null);
 
@@ -145,6 +156,8 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
       language_code: voiceLanguageCode || undefined,
       gender: voiceGender || undefined,
       image: selectedImage || undefined,
+      consent_attested: consentAttested,
+      speaker_name: speakerName.trim() || voiceName.trim(),
     };
 
     const params =
@@ -339,6 +352,29 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
             </div>
           )}
 
+          {creationSource !== 'prompt' && (
+            <div className="space-y-2 rounded border border-amber-200 bg-amber-50 p-3">
+              <Input
+                label="Speaker name"
+                value={speakerName}
+                onChange={(e) => setSpeakerName(e.target.value)}
+                placeholder="Name of the person whose voice is being cloned"
+              />
+              <label className="flex items-start gap-2 text-sm text-gray-800">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={consentAttested}
+                  onChange={(e) => setConsentAttested(e.target.checked)}
+                />
+                <span>
+                  I attest that I have the speaker’s consent to clone this voice, and that this
+                  recording will be stored with a timestamped audit record.
+                </span>
+              </label>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Avatar image (optional)</label>
             <input
@@ -357,7 +393,8 @@ export function CreateVoiceModal({ isOpen, onClose, onCreate }: CreateVoiceModal
               !nameValidation.valid ||
               (creationSource === 'audio' && selectedFiles.length === 0) ||
               (creationSource === 'clips' && (!audioFile || clips.length === 0)) ||
-              (creationSource === 'prompt' && !voiceDesignPrompt.trim())
+              (creationSource === 'prompt' && !voiceDesignPrompt.trim()) ||
+              (creationSource !== 'prompt' && !consentAttested)
             }
             className="w-full"
           >

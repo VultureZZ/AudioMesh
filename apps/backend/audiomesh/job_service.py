@@ -19,8 +19,10 @@ def create_job(
 ) -> JobRecord:
     if job_type not in JOB_TYPES:
         raise ValueError(f"Unsupported job type: {job_type}")
-    init_db()
-    with SessionLocal() as session:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         if idempotency_key:
             existing = (
                 session.query(JobRecord)
@@ -48,8 +50,10 @@ def create_job(
 
 
 def get_job(job_id: str) -> Optional[JobRecord]:
-    init_db()
-    with SessionLocal() as session:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         job = session.get(JobRecord, job_id)
         if job is None:
             return None
@@ -58,8 +62,10 @@ def get_job(job_id: str) -> Optional[JobRecord]:
 
 
 def update_job(job_id: str, **fields: Any) -> None:
-    init_db()
-    with SessionLocal() as session:
+    from . import db
+
+    db.init_db()
+    with db.SessionLocal() as session:
         job = session.get(JobRecord, job_id)
         if job is None:
             return

@@ -301,9 +301,15 @@ class ApiClient {
     language_code?: string;
     gender?: string;
     image?: File;
+    consent_attested?: boolean;
+    speaker_name?: string;
   }): Promise<VoiceCreateResponse> {
     const formData = new FormData();
     formData.append('name', params.name);
+    formData.append('consent_attested', params.consent_attested ? 'true' : 'false');
+    if (params.speaker_name) {
+      formData.append('speaker_name', params.speaker_name);
+    }
     if (params.description) {
       formData.append('description', params.description);
     }

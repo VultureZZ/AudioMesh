@@ -2,6 +2,7 @@
 Voice management endpoints.
 """
 import json
+import os
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -10,6 +11,8 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 
+from ..auth_store import record_consent
+from ..config import config
 from ..models.schemas import (
     AudioValidationFeedback,
     ErrorResponse,
@@ -294,6 +297,8 @@ async def create_voice(
     keywords: str = Form(None),
     language_code: str = Form(None),
     gender: str = Form(None),
+    consent_attested: str = Form("false"),
+    speaker_name: str = Form(""),
 ) -> VoiceCreateResponse:
     """
     Create a voice: from audio files, from clips in one file, or from a text description (VoiceDesign).
@@ -309,6 +314,23 @@ async def create_voice(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="creation_source must be one of: audio, clips, prompt",
         )
+
+    if source in ("audio", "clips"):
+        required = os.getenv("CONSENT_REQUIRED", "true").strip().lower() in {"1", "true", "yes", "on"}
+        attested = str(consent_attested).strip().lower() in {"1", "true", "yes", "on"}
+        if required and not attested:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Speaker consent attestation is required before voice cloning",
+            )
+        if attested:
+            record_consent(
+                voice_name=name,
+                speaker_name=speaker_name or name,
+                attested=True,
+                client_ip=None,
+                user_agent=None,
+            )
 
     if source == "prompt":
         if not voice_design_prompt or not voice_design_prompt.strip():
