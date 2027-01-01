@@ -10,7 +10,6 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse
 
-from ..config import config
 from ..models.schemas import (
     AudioValidationFeedback,
     ErrorResponse,
@@ -162,8 +161,7 @@ async def _create_voice_from_clips_impl(
             detail="clip_ranges must be a non-empty JSON array",
         )
     max_clips = 50
-    is_qwen3 = (config.TTS_BACKEND or "qwen3").strip().lower() == "qwen3"
-    max_total_selected_seconds = 60.0 if is_qwen3 else 600.0
+    max_total_selected_seconds = 60.0
     min_clip_seconds = 0.5
     if len(clip_ranges_raw) > max_clips:
         raise HTTPException(
@@ -513,8 +511,7 @@ async def _create_voice_from_audio_clips_deprecated(
 
     # Guardrails to limit abuse
     max_clips = 50
-    is_qwen3 = (config.TTS_BACKEND or "qwen3").strip().lower() == "qwen3"
-    max_total_selected_seconds = 60.0 if is_qwen3 else 600.0  # Qwen3: 60s ref; legacy: 10 min
+    max_total_selected_seconds = 60.0  # Qwen3-TTS clone reference cap
     min_clip_seconds = 0.5
 
     if len(clip_ranges_raw) > max_clips:

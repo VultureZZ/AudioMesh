@@ -191,7 +191,7 @@ class MusicProcessManager:
         if not cfg.repo_dir.exists():
             raise RuntimeError(
                 f"ACE-Step repo not found at {cfg.repo_dir}. "
-                "Run `python scripts/setup_vibevoice.py` to provision it, "
+                "Run `python scripts/setup_acestep.py` to provision it, "
                 "or clone https://github.com/ace-step/ACE-Step-1.5 and set ACESTEP_REPO_DIR."
             )
 

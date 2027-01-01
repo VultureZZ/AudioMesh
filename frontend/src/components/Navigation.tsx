@@ -16,7 +16,6 @@ export function Navigation() {
 
   const navLinks: { path: string; label: string }[] = [
     { path: '/generate', label: 'Generate' },
-    { path: '/realtime', label: 'Realtime' },
     { path: '/podcast', label: 'Article Podcaster' },
     { path: '/music', label: 'Music' },
     { path: '/podcasts', label: 'Podcast Library' },

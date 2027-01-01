@@ -37,28 +37,9 @@ Rate limiting is **per API key** (or `"anonymous"` if no key is provided) and is
 - `POST /api/v1/speech/generate`
   - Body (JSON): `{ transcript: string, speakers: string[], settings?: { language, output_format, sample_rate } }`
   - Notes:
-    - When `TTS_BACKEND=qwen3` (default), `settings.language` is applied (e.g. `en`, `zh`). When `TTS_BACKEND=vibevoice`, generation uses VibeVoice defaults.
+    - `settings.language` is applied (e.g. `en`, `zh`).
+    - `speakers` may be built-in names or custom voice ids / display names.
   - Returns: `{ success, message, audio_url, file_path }`
-
-- `WS /api/v1/speech/realtime`
-  - Description: **Realtime streaming** text-to-speech over WebSocket (PCM audio chunks).
-  - Auth:
-    - Header: `X-API-Key: <key>`
-    - Browser clients send the key as WebSocket subprotocol `audiomesh.apikey.<key>`
-  - Client → server messages (JSON text frames):
-    - `start`: `{ "type": "start", "cfg_scale"?: number, "inference_steps"?: number, "voice"?: string }`
-    - `text`: `{ "type": "text", "text": string }` (buffered)
-    - `flush`: `{ "type": "flush" }` (begins generation of the buffered text)
-    - `stop`: `{ "type": "stop" }` (cancels current generation and clears buffer)
-  - Server → client messages:
-    - **Binary frames**: raw **PCM16LE mono @ 24000 Hz** audio chunks
-    - JSON text frames:
-      - `status`: `{ "type": "status", "event": string, "data"?: any }`
-      - `error`: `{ "type": "error", "message": string }`
-      - `end`: `{ "type": "end" }`
-  - Notes / limitations:
-    - The upstream VibeVoice realtime demo accepts the **full text at connect time**, so this API **buffers** `text` messages until you send `flush`.
-    - Only one generation runs at a time per connection; additional `flush` calls during generation return an error.
 
 - `GET /api/v1/speech/download/{filename}`
   - Returns: audio file (`audio/wav`)
@@ -87,11 +68,11 @@ Rate limiting is **per API key** (or `"anonymous"` if no key is provided) and is
   - Guardrails:
     - max clips: `50`
     - min clip duration: `0.5s`
-    - max total selected duration: `60s` when `TTS_BACKEND=qwen3`, else `600s`
+    - max total selected duration: `60s`
   - Notes:
     - Clips are normalized to **mono, 24kHz** WAV before training.
 
-- **Voice cloning (Qwen3-TTS):** When `TTS_BACKEND=qwen3`, reference length should be 3–60s (5–15s optimal). Combined audio over 60s is truncated. Provide a transcript in the voice profile when possible. See [SETUP.md](SETUP.md) for full best practices.
+- **Voice cloning (Qwen3-TTS):** Reference length should be 3–60s (5–15s optimal). Combined audio over 60s is truncated. Provide a transcript in the voice profile when possible. Existing `custom_voices/` layouts load as-is. See [SETUP.md](SETUP.md) for full best practices and the optional sidecar migration.
 
 - `PUT /api/v1/voices/{voice_id}`
   - Body (JSON): `{ name?: string, description?: string }`
@@ -292,7 +273,7 @@ Podcast ad scanning (Whisper + LLM), MP3 export, and speaker-isolation preview c
 - `POST /api/v1/podcast/generate`
   - Body (JSON): `{ script, voices: string[], settings?, title?, source_url?, genre?, duration?, save_to_library? }`
   - Notes:
-    - When `TTS_BACKEND=qwen3`, `settings.language` is applied; when `vibevoice`, VibeVoice defaults are used.
+    - `settings.language` is applied for Qwen3-TTS.
     - If `save_to_library` is true (default), response `audio_url` will be a library download URL.
   - Returns: `{ success, message, audio_url?, file_path?, script?, script_segments?, podcast_id?, warnings? }`
 

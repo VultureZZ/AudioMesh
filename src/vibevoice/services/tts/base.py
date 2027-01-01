@@ -43,7 +43,7 @@ class SpeakerRef:
 
 
 class TTSBackend(ABC):
-    """Abstract base for TTS backends (Qwen3-TTS, XTTS, Bark)."""
+    """Abstract base for TTS backends (Qwen3-TTS)."""
 
     @abstractmethod
     def generate(

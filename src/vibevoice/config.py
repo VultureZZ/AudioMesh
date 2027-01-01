@@ -48,10 +48,10 @@ class Config:
     PODCASTS_DIR: Path = Path(os.getenv("PODCASTS_DIR", "podcasts"))
     TRANSCRIPTS_DIR: Path = Path(os.getenv("TRANSCRIPTS_DIR", "transcripts"))
 
-    # TTS backend: "qwen3" (Qwen3-TTS), "vibevoice" (legacy subprocess), or "xtts"/"bark" when implemented
+    # TTS backend. Only Qwen3-TTS is supported; other values fall back to qwen3.
     TTS_BACKEND: str = os.getenv("TTS_BACKEND", "qwen3")
 
-    # Qwen3-TTS (when TTS_BACKEND=qwen3)
+    # Qwen3-TTS
     QWEN_TTS_CUSTOM_VOICE_MODEL: str = os.getenv(
         "QWEN_TTS_CUSTOM_VOICE_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
     )
@@ -75,31 +75,6 @@ class Config:
         "yes",
         "on",
     }
-
-    # Legacy VibeVoice (when TTS_BACKEND=vibevoice)
-    MODEL_PATH: Path = Path(os.getenv("MODEL_PATH", "models/VibeVoice-1.5B"))
-    VIBEVOICE_REPO_DIR: Path = Path(os.getenv("VIBEVOICE_REPO_DIR", "VibeVoice"))
-
-    # Realtime TTS (VibeVoice-Realtime-0.5B demo server)
-    # These settings are used by the backend to launch/manage a local realtime model server
-    # and bridge WebSocket audio chunks to the frontend.
-    REALTIME_VIBEVOICE_REPO_DIR: Path = Path(
-        os.getenv("REALTIME_VIBEVOICE_REPO_DIR", os.getenv("VIBEVOICE_REPO_DIR", "VibeVoice"))
-    )
-    REALTIME_MODEL_ID: str = os.getenv(
-        "REALTIME_MODEL_ID", "microsoft/VibeVoice-Realtime-0.5B"
-    )
-    REALTIME_DEVICE: str = os.getenv("REALTIME_DEVICE", "cuda")
-    REALTIME_HOST: str = os.getenv("REALTIME_HOST", "127.0.0.1")
-    # Default chosen to avoid common dev servers on 3000.
-    REALTIME_PORT: int = int(os.getenv("REALTIME_PORT", "6767"))
-    REALTIME_STARTUP_TIMEOUT_SECONDS: float = float(
-        os.getenv("REALTIME_STARTUP_TIMEOUT_SECONDS", "60")
-    )
-    # Optional explicit command for starting the realtime server. If set, overrides defaults.
-    # Example:
-    #   REALTIME_SERVER_COMMAND="python /path/to/VibeVoice/demo/vibevoice_realtime_demo.py --port 3000 --model_path microsoft/VibeVoice-Realtime-0.5B"
-    REALTIME_SERVER_COMMAND: Optional[str] = os.getenv("REALTIME_SERVER_COMMAND", None)
 
     # ACE-Step music generation API server (subprocess-managed)
     ACESTEP_REPO_DIR: Path = Path(os.getenv("ACESTEP_REPO_DIR", "ACE-Step-1.5"))
@@ -268,10 +243,6 @@ class Config:
     def __init__(self):
         """Initialize configuration and ensure directories exist."""
         # Convert relative paths to absolute paths relative to project root
-        if not self.MODEL_PATH.is_absolute():
-            self.MODEL_PATH = PROJECT_ROOT / self.MODEL_PATH
-        if not self.VIBEVOICE_REPO_DIR.is_absolute():
-            self.VIBEVOICE_REPO_DIR = PROJECT_ROOT / self.VIBEVOICE_REPO_DIR
         if not self.CUSTOM_VOICES_DIR.is_absolute():
             self.CUSTOM_VOICES_DIR = PROJECT_ROOT / self.CUSTOM_VOICES_DIR
         if not self.OUTPUT_DIR.is_absolute():
@@ -280,8 +251,6 @@ class Config:
             self.PODCASTS_DIR = PROJECT_ROOT / self.PODCASTS_DIR
         if not self.TRANSCRIPTS_DIR.is_absolute():
             self.TRANSCRIPTS_DIR = PROJECT_ROOT / self.TRANSCRIPTS_DIR
-        if not self.REALTIME_VIBEVOICE_REPO_DIR.is_absolute():
-            self.REALTIME_VIBEVOICE_REPO_DIR = PROJECT_ROOT / self.REALTIME_VIBEVOICE_REPO_DIR
         if not self.ACESTEP_REPO_DIR.is_absolute():
             self.ACESTEP_REPO_DIR = PROJECT_ROOT / self.ACESTEP_REPO_DIR
         if not self.MUSIC_OUTPUT_DIR.is_absolute():
@@ -290,18 +259,6 @@ class Config:
             self.MUSIC_REFERENCE_DIR = PROJECT_ROOT / self.MUSIC_REFERENCE_DIR
         if not self.AUDIO_TOOLS_DIR.is_absolute():
             self.AUDIO_TOOLS_DIR = PROJECT_ROOT / self.AUDIO_TOOLS_DIR
-
-        # If the user didn't explicitly set REALTIME_VIBEVOICE_REPO_DIR, try a sensible default:
-        # prefer a microsoft/VibeVoice checkout if present (it contains the realtime demo server).
-        realtime_repo_env = os.getenv("REALTIME_VIBEVOICE_REPO_DIR")
-        if not realtime_repo_env:
-            candidate = PROJECT_ROOT / "VibeVoice-Microsoft"
-            expected_demo = candidate / "demo" / "vibevoice_realtime_demo.py"
-            current_expected_demo = (
-                self.REALTIME_VIBEVOICE_REPO_DIR / "demo" / "vibevoice_realtime_demo.py"
-            )
-            if not current_expected_demo.exists() and expected_demo.exists():
-                self.REALTIME_VIBEVOICE_REPO_DIR = candidate
 
         # Ensure directories exist
         self.CUSTOM_VOICES_DIR.mkdir(parents=True, exist_ok=True)

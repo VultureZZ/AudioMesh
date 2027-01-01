@@ -34,7 +34,7 @@ env/
 *.swo
 *~
 
-# VibeVoice specific
+# Runtime audio and voice data
 outputs/
 podcasts/
 custom_voices/

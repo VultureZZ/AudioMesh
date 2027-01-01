@@ -106,7 +106,6 @@ audiomesh-api/
 │   │   ├── routers/
 │   │   │   ├── generate.py          # EXISTING
 │   │   │   ├── voices.py            # EXISTING
-│   │   │   ├── realtime.py          # EXISTING
 │   │   │   └── meetings.py          # NEW — meeting endpoints
 │   ├── core/
 │   │   ├── meetings/                # NEW MODULE
@@ -813,8 +812,8 @@ Use **WhisperX** (`pip install whisperx`), not raw Whisper. WhisperX provides:
 PyAnnote models require accepting a license on HuggingFace before they can be downloaded. The pipeline should detect a missing/invalid HF_TOKEN and return a clear error with setup instructions rather than a cryptic model download failure.
 
 ### VRAM Considerations
-Running WhisperX large-v3 + PyAnnote simultaneously requires ~8-10GB VRAM. The meeting processing pipeline should be aware of the existing VibeVoice model VRAM usage and either:
-1. Unload VibeVoice models before processing meetings (use existing VRAM manager)
+Running WhisperX large-v3 + PyAnnote simultaneously requires ~8-10GB VRAM. The meeting processing pipeline should be aware of Qwen3-TTS VRAM usage and either:
+1. Unload Qwen3-TTS models before processing meetings (use existing VRAM manager)
 2. Or use a separate VRAM budget calculation
 
 ### Long Audio Handling

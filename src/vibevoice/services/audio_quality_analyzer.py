@@ -9,8 +9,6 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..config import config
-
 logger = logging.getLogger(__name__)
 
 # Clone quality levels
@@ -229,10 +227,7 @@ class AudioQualityAnalyzer:
 
     def _duration_quality_score(self, duration_seconds: float) -> float:
         """Score 0-1 based on duration for voice cloning. Backend-aware (Qwen3 vs legacy)."""
-        backend = (getattr(config, "TTS_BACKEND", "qwen3") or "qwen3").strip().lower()
-        if backend == "qwen3":
-            return self._duration_quality_score_qwen3(duration_seconds)
-        return self._duration_quality_score_legacy(duration_seconds)
+        return self._duration_quality_score_qwen3(duration_seconds)
 
     def _duration_quality_score_qwen3(self, duration_seconds: float) -> float:
         """Qwen3: optimal 5-15s (1.0), min 3s, decay above 20s, cap at 60s."""
@@ -253,7 +248,7 @@ class AudioQualityAnalyzer:
         return 0.5
 
     def _duration_quality_score_legacy(self, duration_seconds: float) -> float:
-        """Legacy (e.g. VibeVoice): optimal 60-180s."""
+        """Unused legacy duration scoring kept for reference."""
         if duration_seconds < DURATION_MIN:
             return max(0, duration_seconds / DURATION_MIN) * 0.5
         if DURATION_OPTIMAL_MIN <= duration_seconds <= DURATION_OPTIMAL_MAX:

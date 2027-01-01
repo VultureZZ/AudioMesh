@@ -101,24 +101,13 @@ if [[ ! -f "${ENV_FILE}" ]]; then
 # RATE_LIMIT_PER_MINUTE=100
 #
 # Paths (relative paths are resolved from the repo root)
-# MODEL_PATH=models/VibeVoice-1.5B
 # CUSTOM_VOICES_DIR=custom_voices
 # OUTPUT_DIR=outputs
 # PODCASTS_DIR=podcasts
-# VIBEVOICE_REPO_DIR=VibeVoice
 #
 # Ollama (optional but recommended)
 # OLLAMA_BASE_URL=http://localhost:11434
 # OLLAMA_MODEL=llama3.2
-#
-# Realtime TTS (optional)
-# REALTIME_VIBEVOICE_REPO_DIR=VibeVoice-Microsoft
-# REALTIME_MODEL_ID=microsoft/VibeVoice-Realtime-0.5B
-# REALTIME_DEVICE=cuda
-# REALTIME_HOST=127.0.0.1
-# REALTIME_PORT=6767
-# REALTIME_STARTUP_TIMEOUT_SECONDS=60
-# REALTIME_SERVER_COMMAND=
 #
 # Web UI service (only used if audiomesh-web.service is enabled)
 # AUDIOMESH_WEB_HOST=0.0.0.0

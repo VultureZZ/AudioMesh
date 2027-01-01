@@ -499,7 +499,11 @@ def resolve_speaker_to_qwen3_ref(
     if qwen_speaker is not None:
         return SpeakerRef(use_custom_voice=True, speaker_id=qwen_speaker)
 
-    voice_data = voice_manager.get_voice_by_name(normalized) or voice_manager.get_voice_by_name(speaker_name)
+    voice_data = (
+        voice_manager.get_voice(speaker_name)
+        or voice_manager.get_voice_by_name(normalized)
+        or voice_manager.get_voice_by_name(speaker_name)
+    )
     if not voice_data:
         raise ValueError(f"Voice not found: {speaker_name}")
 
@@ -523,18 +527,26 @@ def resolve_speaker_to_qwen3_ref(
     if not voice_id:
         raise ValueError(f"Custom voice has no id: {speaker_name}")
 
-    path = voice_manager.get_voice_path(voice_id)
-    if path is None or not path.exists():
-        raise ValueError(f"Voice file not found for: {speaker_name}")
+    clone_ref = None
+    getter = getattr(voice_manager, "get_clone_reference", None)
+    if callable(getter):
+        clone_ref = getter(voice_id)
+    if clone_ref:
+        path = clone_ref.get("ref_audio_path")
+        ref_text = clone_ref.get("ref_text")
+    else:
+        path = voice_manager.get_voice_path(voice_id)
+        ref_text = None
+        if voice_data and isinstance(voice_data.get("profile"), dict):
+            profile = voice_data["profile"]
+            if isinstance(profile.get("transcript"), str):
+                ref_text = profile["transcript"]
 
-    ref_text = None
-    if voice_data and isinstance(voice_data.get("profile"), dict):
-        profile = voice_data["profile"]
-        if isinstance(profile.get("transcript"), str):
-            ref_text = profile["transcript"]
+    if path is None or not Path(path).exists():
+        raise ValueError(f"Voice file not found for: {speaker_name}")
 
     return SpeakerRef(
         use_custom_voice=False,
-        ref_audio_path=path,
+        ref_audio_path=Path(path),
         ref_text=ref_text or None,
     )

@@ -14,6 +14,7 @@ from ..core.transcripts.speaker_matcher import compute_file_embedding
 from .audio_quality_analyzer import audio_quality_analyzer
 from .audio_transcriber import audio_transcriber
 from .audio_validator import AudioValidator
+from .voice_migration import load_sidecar_reference
 
 # Default voices that cannot be deleted
 # Mapping of short names to full voice file names
@@ -144,8 +145,6 @@ class VoiceManager:
     def __init__(self):
         """Initialize voice manager."""
         self.custom_voices_dir = config.CUSTOM_VOICES_DIR
-        self.vibevoice_repo_dir = config.VIBEVOICE_REPO_DIR
-        self.default_voices_dir = self.vibevoice_repo_dir / "demo" / "voices"
         self.audio_validator = AudioValidator()
 
     def is_default_voice(self, voice_name: str) -> bool:
@@ -158,31 +157,10 @@ class VoiceManager:
         Returns:
             True if default voice, False otherwise
         """
-        if voice_name in DEFAULT_VOICES:
-            return True
-        # Also treat any on-disk default voice name as reserved.
-        #
-        # IMPORTANT: Custom voices may be symlinked into the default voices directory
-        # so the underlying inference code can find them. Those symlinks must NOT be
-        # treated as default/reserved voices, otherwise custom voices become impossible
-        # to update (e.g., language/gender) after they've been used for inference.
-        try:
-            candidate = self.default_voices_dir / f"{voice_name}.wav"
-            if not candidate.exists():
-                return False
-
-            if candidate.is_symlink():
-                try:
-                    target_path = candidate.resolve()
-                    if self.custom_voices_dir in target_path.parents:
-                        return False
-                except (OSError, RuntimeError):
-                    # Broken symlink: not a real default voice.
-                    return False
-
-            return True
-        except Exception:
+        if not voice_name:
             return False
+        lowered = voice_name.strip().lower()
+        return any(lowered == name.lower() for name in DEFAULT_VOICES)
 
     def get_voice_id_from_name(self, name: str) -> str:
         """
@@ -300,7 +278,7 @@ class VoiceManager:
                     else:
                         raise ValueError(f"Unsupported format: {ext}")
 
-                    # Normalize sample rate to 24000 Hz (VibeVoice standard)
+                    # Normalize sample rate to 24000 Hz (Qwen3-TTS standard)
                     if segment.frame_rate != 24000:
                         segment = segment.set_frame_rate(24000)
 
@@ -322,7 +300,7 @@ class VoiceManager:
             # Calculate combined duration
             combined_duration_seconds = len(combined_audio) / 1000.0
             truncated_for_qwen3 = False
-            if (config.TTS_BACKEND or "qwen3").strip().lower() == "qwen3" and combined_duration_seconds > 60:
+            if combined_duration_seconds > 60:
                 combined_audio = combined_audio[:60000]
                 combined_duration_seconds = 60.0
                 truncated_for_qwen3 = True
@@ -558,22 +536,6 @@ class VoiceManager:
         if voice_data.get("type") == "default" or self.is_default_voice(voice_data.get("name", "")):
             raise ValueError("Cannot delete default voices")
 
-        # Get the canonical voice name to find the symlink
-        voice_name = voice_data.get("name", "")
-        if voice_name:
-            # Normalize to get canonical name (in case it was stored with different casing)
-            canonical_name = self.normalize_voice_name(voice_name)
-            # Remove symlink from default voices directory if it exists
-            symlink_path = self.default_voices_dir / f"{canonical_name}.wav"
-            if symlink_path.exists() or symlink_path.is_symlink():
-                try:
-                    symlink_path.unlink()
-                except OSError as e:
-                    # Log but don't fail deletion if symlink removal fails
-                    import logging
-                    logger = logging.getLogger(__name__)
-                    logger.warning(f"Failed to remove symlink {symlink_path}: {e}")
-
         # Delete voice directory
         voice_dir = self.custom_voices_dir / voice_id
         if voice_dir.exists():
@@ -592,102 +554,14 @@ class VoiceManager:
         voices = []
         seen_voices = set()
 
-        # Get list of custom voice IDs to exclude symlinks
         custom_voice_ids = {v["id"] for v in voice_storage.list_voices()}
 
         # Always expose built-in default voice names (Alice, Frank, Mary, Carter, Maya).
         # They are used by Qwen3-TTS CustomVoice; no on-disk files required.
         for short_name in VOICE_NAME_MAPPING:
             if short_name not in seen_voices and short_name not in custom_voice_ids:
-                voices.append(
-                    {
-                        "id": short_name,
-                        "name": short_name,
-                        "display_name": short_name,
-                        "language_code": "en",
-                        "language_label": "English",
-                        "gender": "unknown",
-                        "description": f"Default voice: {short_name}",
-                        "type": "default",
-                        "created_at": None,
-                        "audio_files": None,
-                    }
-                )
+                voices.append(self._default_voice_record(short_name))
                 seen_voices.add(short_name)
-
-        # Add default voices from actual files in the directory (e.g. VibeVoice demo/voices).
-        # If a voice has a short-name mapping (e.g. en-Alice_woman -> Alice),
-        # expose only the short name to avoid duplicate entries in the UI.
-        if self.default_voices_dir.exists():
-            for voice_file in self.default_voices_dir.glob("*.wav"):
-                full_name = voice_file.stem
-                if full_name.startswith("."):
-                    continue
-
-                # Check if this is a symlink to a custom voice
-                is_custom_symlink = False
-                if voice_file.is_symlink():
-                    try:
-                        target_path = voice_file.resolve()
-                        # Check if target is in a custom voice directory
-                        if self.custom_voices_dir in target_path.parents:
-                            is_custom_symlink = True
-                    except (OSError, RuntimeError):
-                        # If symlink is broken, skip it
-                        continue
-
-                # Skip if it's a symlink to a custom voice or if the name matches a custom voice ID
-                if is_custom_symlink or full_name in custom_voice_ids:
-                    continue
-
-                # Prefer the short name for mapped voices.
-                short_name = None
-                for candidate_short, mapped_name in VOICE_NAME_MAPPING.items():
-                    if mapped_name == full_name:
-                        short_name = candidate_short
-                        break
-
-                if short_name:
-                    if short_name not in seen_voices:
-                        parsed = _parse_default_voice_stem(full_name)
-                        voices.append(
-                            {
-                                "id": short_name,
-                                "name": short_name,
-                                "display_name": short_name,
-                                "language_code": parsed.get("language_code"),
-                                "language_label": parsed.get("language_label"),
-                                "gender": parsed.get("gender", "unknown"),
-                                "description": f"Default VibeVoice voice: {short_name} (maps to {full_name})",
-                                "type": "default",
-                                "created_at": None,
-                                "audio_files": None,
-                            }
-                        )
-                        seen_voices.add(short_name)
-                else:
-                    # No mapping: expose full voice id.
-                    if full_name not in seen_voices:
-                        parsed = _parse_default_voice_stem(full_name)
-                        voices.append(
-                            {
-                                "id": full_name,
-                                "name": full_name,
-                                "display_name": parsed.get("display_name", full_name),
-                                "language_code": parsed.get("language_code"),
-                                "language_label": parsed.get("language_label"),
-                                "gender": parsed.get("gender", "unknown"),
-                                "description": f"Default VibeVoice voice: {full_name}",
-                                "type": "default",
-                                "created_at": None,
-                                "audio_files": None,
-                            }
-                        )
-                        seen_voices.add(full_name)
-
-        # IMPORTANT:
-        # Do not add hardcoded "default" voices that aren't present on disk.
-        # This prevents the API/UX from listing voices that cannot be used on this host.
 
         # Add custom voices
         custom_voices = voice_storage.list_voices()
@@ -713,41 +587,65 @@ class VoiceManager:
 
         return voices
 
+    def _default_voice_record(self, voice_id: str) -> dict:
+        """Build metadata for a built-in Qwen3-TTS CustomVoice speaker."""
+        canonical = voice_id
+        mapped = VOICE_NAME_MAPPING.get(voice_id)
+        if mapped is None:
+            for short_name, full_name in VOICE_NAME_MAPPING.items():
+                if voice_id.lower() in {short_name.lower(), full_name.lower()}:
+                    canonical = short_name
+                    mapped = full_name
+                    break
+        parsed = _parse_default_voice_stem(mapped or canonical)
+        gender = parsed.get("gender") or "unknown"
+        if canonical in VOICE_NAME_MAPPING and gender == "unknown":
+            # Short names do not encode gender; keep unknown unless a mapped stem exists.
+            gender = parsed.get("gender", "unknown")
+        return {
+            "id": canonical,
+            "name": canonical,
+            "display_name": canonical,
+            "language_code": parsed.get("language_code") or "en",
+            "language_label": parsed.get("language_label") or "English",
+            "gender": gender,
+            "description": f"Default voice: {canonical}",
+            "type": "default",
+            "created_at": None,
+            "audio_files": None,
+        }
+
+    def _lookup_custom_voice(self, identifier: str) -> Optional[dict]:
+        """Find a custom voice by id or display name (case-insensitive)."""
+        if not identifier:
+            return None
+        voice_data = voice_storage.get_voice(identifier)
+        if voice_data:
+            return voice_data
+        lowered = identifier.strip().lower()
+        for candidate in voice_storage.list_voices():
+            candidate_id = str(candidate.get("id") or "")
+            candidate_name = str(candidate.get("name") or "")
+            if lowered in {candidate_id.lower(), candidate_name.lower()}:
+                return candidate
+        return None
+
     def get_voice(self, voice_id: str) -> Optional[dict]:
         """
-        Get voice metadata by ID.
+        Get voice metadata by ID or custom-voice name.
 
         Args:
-            voice_id: Voice identifier
+            voice_id: Voice identifier or name
 
         Returns:
             Voice metadata dict or None if not found
         """
-        # Check custom voices first
-        voice_data = voice_storage.get_voice(voice_id)
+        voice_data = self._lookup_custom_voice(voice_id)
         if voice_data:
             return voice_data
 
-        # Check default voices based on files present in the demo voices directory.
-        # This must align with list_all_voices(), which enumerates the directory contents.
-        resolved = VOICE_NAME_MAPPING.get(voice_id, voice_id)
-        voice_path = self.default_voices_dir / f"{resolved}.wav"
-        if voice_path.exists():
-            parsed = _parse_default_voice_stem(resolved)
-            # If this voice_id is the short mapped name (e.g. Alice), keep display_name as the short name.
-            display_name = voice_id if voice_id in VOICE_NAME_MAPPING else parsed.get("display_name", voice_id)
-            return {
-                "id": voice_id,
-                "name": voice_id,
-                "display_name": display_name,
-                "language_code": parsed.get("language_code"),
-                "language_label": parsed.get("language_label"),
-                "gender": parsed.get("gender", "unknown"),
-                "description": f"Default VibeVoice voice: {voice_id}",
-                "type": "default",
-                "created_at": None,
-                "audio_files": None,
-            }
+        if self.is_default_voice(voice_id):
+            return self._default_voice_record(voice_id)
 
         return None
 
@@ -951,84 +849,42 @@ class VoiceManager:
         Returns:
             Voice metadata dict or None if not found
         """
-        # Check custom voices by name
-        custom_voices = voice_storage.list_voices()
-        for voice_data in custom_voices:
-            if voice_data.get("name", "").lower() == name.lower():
-                return voice_data
+        custom = self._lookup_custom_voice(name)
+        if custom:
+            return custom
 
-        # Check default voices
         if self.is_default_voice(name) or name in DEFAULT_VOICES:
-            return {
-                "id": name,
-                "name": name,
-                "description": f"Default VibeVoice voice: {name}",
-                "type": "default",
-                "created_at": None,
-                "audio_files": None,
-            }
+            return self._default_voice_record(name)
 
         return None
 
     def ensure_voice_accessible(self, voice_name: str) -> str:
         """
-        Ensure a voice file is accessible in the default voices directory.
-        For custom voices, creates a symlink in the default voices directory.
+        Resolve a voice identifier to the name used by Qwen3-TTS generation.
 
-        Args:
-            voice_name: Voice name (canonical or mapped format)
-
-        Returns:
-            Resolved voice name (for default voices) or voice name (for custom voices)
-
-        Raises:
-            ValueError: If voice is not found
+        Custom voices stay in ``custom_voices/<id>/`` and do not need to be
+        copied or symlinked into a separate demo-voices directory.
         """
-        # Normalize to canonical form first to handle mapped names
         canonical_name = self.normalize_voice_name(voice_name)
-
-        # Check if it's a default voice that needs mapping (canonical -> mapped)
         if canonical_name in VOICE_NAME_MAPPING:
             return VOICE_NAME_MAPPING[canonical_name]
-
-        # Check if it's a default voice
         if self.is_default_voice(canonical_name):
             return canonical_name
 
-        # Check if it's a custom voice (use canonical name for lookup)
-        voice_data = self.get_voice_by_name(canonical_name)
-        if voice_data and voice_data.get("type") == "custom":
+        voice_data = self.get_voice_by_name(canonical_name) or self.get_voice(voice_name)
+        if voice_data and voice_data.get("type") in {"custom", "voice_design"}:
             voice_id = voice_data.get("id")
             if not voice_id:
                 raise ValueError(f"Custom voice '{canonical_name}' has no ID")
+            if voice_data.get("type") == "custom":
+                source_path = self.get_voice_path(voice_id)
+                if source_path is None or not source_path.exists():
+                    raise ValueError(
+                        f"Voice file not found for '{canonical_name}' at "
+                        f"{self.custom_voices_dir / voice_id / 'combined.wav'}"
+                    )
+            return voice_data.get("name") or canonical_name
 
-            # Ensure default voices directory exists
-            self.default_voices_dir.mkdir(parents=True, exist_ok=True)
-
-            # Get source file path
-            voice_dir = self.custom_voices_dir / voice_id
-            source_path = voice_dir / "combined.wav"
-
-            if not source_path.exists():
-                raise ValueError(f"Voice file not found for '{canonical_name}' at {source_path}")
-
-            # Create symlink in default voices directory (use canonical name)
-            target_path = self.default_voices_dir / f"{canonical_name}.wav"
-
-            # Remove existing symlink/file if it exists
-            if target_path.exists() or target_path.is_symlink():
-                target_path.unlink()
-
-            # Create symlink
-            try:
-                target_path.symlink_to(source_path)
-            except OSError:
-                # If symlink fails (e.g., on Windows), copy the file
-                shutil.copy2(source_path, target_path)
-
-            return canonical_name
-
-        # Return canonical name if not found (will cause error in inference)
         return canonical_name
 
     def normalize_voice_name(self, voice_name: str) -> str:
@@ -1065,13 +921,18 @@ class VoiceManager:
             if voice_name_lower == canonical.lower():
                 return canonical
 
+        custom = self._lookup_custom_voice(voice_name)
+        if custom:
+            return custom.get("name") or custom.get("id") or voice_name
+
         # If not found in mapping, check against all available voices (case-insensitive)
         # This handles custom voices and default voices not in the mapping
         all_voices = self.list_all_voices()
         for voice in all_voices:
             voice_name_from_list = voice.get("name", "")
-            if voice_name_lower == voice_name_from_list.lower():
-                return voice_name_from_list
+            voice_id_from_list = voice.get("id", "")
+            if voice_name_lower in {voice_name_from_list.lower(), str(voice_id_from_list).lower()}:
+                return voice_name_from_list or voice_id_from_list
 
         # If not found, return as-is (preserve original casing)
         # This allows for future voices that might not be in the list yet
@@ -1102,31 +963,52 @@ class VoiceManager:
         Returns:
             Path to voice file or None if not found
         """
-        # Check custom voices
-        voice_data = voice_storage.get_voice(voice_id)
-        if voice_data:
-            voice_dir = self.custom_voices_dir / voice_id
-            combined_path = voice_dir / "combined.wav"
-            if combined_path.exists():
-                return combined_path
-
-        # Resolve voice name (map short names to full names)
-        resolved_name = self.resolve_voice_name(voice_id)
-
-        # Check default voices
-        if self.default_voices_dir.exists():
-            # Try exact match first
-            exact_path = self.default_voices_dir / f"{resolved_name}.wav"
-            if exact_path.exists():
-                return exact_path
-
-            # Try different naming conventions as fallback
-            for pattern in [f"{resolved_name}.wav", f"{voice_id}.wav", f"en-{voice_id}.wav", f"{voice_id}_*.wav"]:
-                matches = list(self.default_voices_dir.glob(pattern))
-                if matches:
-                    return matches[0]
-
+        voice_data = self._lookup_custom_voice(voice_id)
+        if not voice_data:
+            return None
+        resolved_id = voice_data.get("id") or voice_id
+        voice_dir = self.custom_voices_dir / resolved_id
+        sidecar = load_sidecar_reference(voice_dir)
+        if sidecar and sidecar["ref_audio_path"].exists():
+            return sidecar["ref_audio_path"]
+        combined_path = voice_dir / "combined.wav"
+        if combined_path.exists():
+            return combined_path
         return None
+
+    def get_clone_reference(self, voice_id: str) -> Optional[dict]:
+        """
+        Return Qwen3-TTS clone inputs for a custom voice.
+
+        Prefers optional ``qwen3/`` sidecar files when present, otherwise loads
+        the existing ``combined.wav`` plus ``profile.transcript`` from metadata.
+        """
+        voice_data = self._lookup_custom_voice(voice_id)
+        if not voice_data or voice_data.get("type") != "custom":
+            return None
+        resolved_id = voice_data.get("id") or voice_id
+        voice_dir = self.custom_voices_dir / resolved_id
+        sidecar = load_sidecar_reference(voice_dir)
+        ref_text = None
+        profile = voice_data.get("profile")
+        if isinstance(profile, dict) and isinstance(profile.get("transcript"), str):
+            ref_text = profile["transcript"].strip() or None
+        if sidecar:
+            return {
+                "voice_id": resolved_id,
+                "ref_audio_path": sidecar["ref_audio_path"],
+                "ref_text": sidecar.get("ref_text") or ref_text,
+                "voice_data": voice_data,
+            }
+        combined_path = voice_dir / "combined.wav"
+        if not combined_path.exists():
+            return None
+        return {
+            "voice_id": resolved_id,
+            "ref_audio_path": combined_path,
+            "ref_text": ref_text,
+            "voice_data": voice_data,
+        }
 
     def get_bgm_risk_warnings(self, voice_names: List[str]) -> List[str]:
         """
